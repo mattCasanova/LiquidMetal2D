@@ -20,7 +20,8 @@ import Foundation
 /// diff cleanly, listing every field that has a value. A file may leave out
 /// any field that has a default in code:
 /// - a key's `easing` (linear)
-/// - a clip's `events` and a track's `rotation` / `position` keys (none)
+/// - a clip's `events`, `slots`, a bone track's `rotation` / `position` keys
+///   and a slot track's `variant` / `visible` / `drawOrder` keys (none)
 /// - a rig's `slots` (none); a slot's `drawOrder` (0) and `variants` (`["default"]`)
 /// - a skin part's `rotation` (0) and `tint` (white); an image's `textureName`
 ///   (the default texture) and `region` (the whole texture)
@@ -31,8 +32,11 @@ import Foundation
 /// **Versions.** A rig file carries `"version": 2`. A rig without a version is
 /// version 1: `attachments` with the image fields and no skin. ``rig(from:)``
 /// throws ``SkeletonError/rigNeedsMigration`` on one; ``migrate(rigV1:)``
-/// turns it into a rig and a `default` skin. Skins and clips have no version
-/// key yet.
+/// turns it into a rig and a `default` skin. A clip file is written with
+/// `"version": 2` and `slots` (step keys per slot); one without a version is
+/// version 1, the same shape with no slot tracks, and loads as it is. Any
+/// other clip version throws ``SkeletonError/unsupportedClipVersion(_:)``.
+/// Skins have no version key yet.
 public enum AnimationFiles {
 
     /// A decoder for rig, skin and clip files, JSON5 allowed.

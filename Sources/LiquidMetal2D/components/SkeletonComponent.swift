@@ -23,6 +23,11 @@ import Foundation
 ///
 /// Size the figure with ``scale``, not the root object's `scale` — a fresh
 /// `GameObj` has a scale of (0, 0), and the root is not drawn anyway.
+///
+/// A clip's slot keys (``SlotTrack``) drive each part's variant image,
+/// visibility and draw order through the animator's pose. A part draws when
+/// the root is active, the clip (or rig default) says it is visible,
+/// ``setVisible(_:slot:)`` hasn't hidden it, and the skin has art for it.
 public final class SkeletonComponent: Component {
     public unowned let parent: GameObj
     public let definition: SkeletonDefinition
@@ -56,6 +61,9 @@ public final class SkeletonComponent: Component {
     private var ikPose: Pose
     /// One flag per slot. Hiding a part only stops it drawing; the bones keep animating.
     private var visible: [Bool]
+    /// Each slot's variant, keyed visibility and draw order from the last pose
+    /// placed: the animator's, or the one given to ``place(pose:)``.
+    private var slotStates: [SlotState]
 
     // What the skin says about each slot, copied out so a frame reads plain arrays.
     private var partInSkin: [Bool]
@@ -96,6 +104,7 @@ public final class SkeletonComponent: Component {
         self.boneWorld = Array(repeating: .identity, count: definition.bones.count)
         self.ikPose = Pose(restOf: definition)
         self.visible = Array(repeating: true, count: slotCount)
+        self.slotStates = definition.slots.map { SlotState(drawOrder: $0.drawOrder) }
         self.partInSkin = Array(repeating: false, count: slotCount)
         self.partSize = Array(repeating: Vec2(), count: slotCount)
         self.partOffset = Array(repeating: Vec2(), count: slotCount)
@@ -166,7 +175,8 @@ public final class SkeletonComponent: Component {
             blends[index].tintColor = part.tint
 
             guard let fallback = part.images[Slot.defaultVariant] else {
-                preconditionFailure("Skin \(newSkin.name) has no default image for \(slot.name); validate(for:) passed it")
+                preconditionFailure(
+                    "Skin \(newSkin.name) has no default image for \(slot.name); validate(for:) passed it")
             }
             for (variant, variantName) in slot.variants.enumerated() {
                 let image = part.images[variantName] ?? fallback
@@ -174,8 +184,6 @@ public final class SkeletonComponent: Component {
                 variantTextureIDs[table] = textureID(for: image)
                 variantRegions[table] = image.region
             }
-            blends[index].textureID = variantTextureIDs[index * variantStride]
-            blends[index].texTrans = variantRegions[index * variantStride]
         }
         skin = newSkin
         layOutParts()
@@ -193,8 +201,10 @@ public final class SkeletonComponent: Component {
 
     // MARK: - Visibility
 
-    /// Shows or hides one part — a sword that has been thrown, a sheathed weapon.
-    /// Takes effect at once. The part still follows its bone while hidden.
+    /// Shows or hides one part from game code — a sword that has been thrown,
+    /// a sheathed weapon. Takes effect at once. The part still follows its
+    /// bone while hidden. A clip's `visible` keys are a second switch: the
+    /// part draws only when both say so.
     public func setVisible(_ isVisible: Bool, slot index: Int) {
         precondition(visible.indices.contains(index),
                      "Rig has \(visible.count) slots; there is no slot \(index)")
@@ -207,6 +217,7 @@ public final class SkeletonComponent: Component {
         setVisible(isVisible, slot: try definition.slotIndex(named: name))
     }
 
+    /// The flag ``setVisible(_:slot:)`` set, not whether the part is drawn.
     public func isVisible(slot index: Int) -> Bool {
         precondition(visible.indices.contains(index),
                      "Rig has \(visible.count) slots; there is no slot \(index)")
@@ -214,45 +225,62 @@ public final class SkeletonComponent: Component {
     }
 
     private func isDrawn(_ index: Int) -> Bool {
-        parent.isActive && visible[index] && partInSkin[index]
+        parent.isActive && visible[index] && partInSkin[index] && slotStates[index].visible
     }
 
     // MARK: - Placement
 
-    /// Places the parts from `pose` right now, bypassing the animator and
-    /// the IK constraints: for a tool that samples or edits poses itself.
-    /// The next ``update(dt:)`` places them from the animator again.
+    /// Places the parts from `pose`, bones and slots, right now, bypassing
+    /// the animator and the IK constraints: for a tool that samples or edits
+    /// poses itself. The next ``update(dt:)`` places them from the animator again.
     public func place(pose: Pose) {
-        precondition(pose.local.count == definition.bones.count,
-                     "Pose has \(pose.local.count) bones; the rig has \(definition.bones.count)")
+        precondition(pose.local.count == definition.bones.count && pose.slots.count == definition.slots.count,
+                     "Pose has \(pose.local.count) bones and \(pose.slots.count) slots; "
+                        + "the rig has \(definition.bones.count) and \(definition.slots.count)")
+        copySlotStates(from: pose)
         SkeletonSolver.solveWorld(definition: definition, pose: pose, root: .identity, into: &boneWorld)
         layOutParts()
     }
 
     private func placeParts() {
+        let pose = animator.pose
+        copySlotStates(from: pose)
         if ikConstraints.isEmpty {
-            SkeletonSolver.solveWorld(
-                definition: definition, pose: animator.pose, root: .identity, into: &boneWorld)
+            SkeletonSolver.solveWorld(definition: definition, pose: pose, root: .identity, into: &boneWorld)
         } else {
-            solveWithIK()
+            solveWithIK(from: pose)
         }
         layOutParts()
     }
 
-    /// Every part at its bone's place in `boneWorld`, sized and offset as the skin says.
+    /// Element by element, so the stored array never shares the pose's storage.
+    private func copySlotStates(from pose: Pose) {
+        for index in slotStates.indices {
+            slotStates[index] = pose.slots[index]
+        }
+    }
+
+    /// Every part at its bone's place in `boneWorld`, sized and offset as the
+    /// skin says, showing the variant, visibility and draw order of `slotStates`.
     private func layOutParts() {
         for (index, slot) in definition.slots.enumerated() {
             let part = parts[index]
             let bone = boneWorld[slot.bone]
             let size = partSize[index]
+            let state = slotStates[index]
             let centre = (bone.position + partOffset[index].rotated(by: bone.rotation)) * scale
             let placed = placeInWorld(RigidTransform2D(
                 position: centre, rotation: bone.rotation + partRotation[index]))
 
+            precondition(state.variant >= 0 && state.variant < slot.variants.count,
+                         "Slot \(slot.name) has \(slot.variants.count) variants; there is no variant \(state.variant)")
+            let table = index * variantStride + state.variant
+            blends[index].textureID = variantTextureIDs[table]
+            blends[index].texTrans = variantRegions[table]
             part.transform = Transform2D(
                 placed,
                 scale: Vec2(size.x, flipX ? -size.y : size.y) * scale,
-                zOrder: parent.zOrder + Float(slot.drawOrder) * Self.zStep)
+                zOrder: parent.zOrder + Float(state.drawOrder) * Self.zStep)
             part.isActive = isDrawn(index)
         }
     }
@@ -262,8 +290,8 @@ public final class SkeletonComponent: Component {
     /// Solves the bones once per constraint, since each chain starts where the
     /// chains before it left its parent, then once more for the parts. A
     /// dozen bones per solve: nothing next to drawing them.
-    private func solveWithIK() {
-        ikPose.copyValues(from: animator.pose)
+    private func solveWithIK(from pose: Pose) {
+        ikPose.copyValues(from: pose)
         for constraint in ikConstraints {
             SkeletonSolver.solveWorld(definition: definition, pose: ikPose, root: .identity, into: &boneWorld)
             apply(constraint)

@@ -2,6 +2,7 @@ import XCTest
 @testable import LiquidMetal2D
 
 /// Three bones, all at rest rotation 0: `hips` (root), `legs` and `arms` hanging off it.
+/// One slot, `eye`, with variants `default`, `closed` and `wide`.
 private func makeRig() -> SkeletonDefinition {
     SkeletonDefinition(
         bones: [
@@ -9,12 +10,16 @@ private func makeRig() -> SkeletonDefinition {
             Bone(name: "legs", parent: 0, length: 1, rest: .identity),
             Bone(name: "arms", parent: 0, length: 1, rest: .identity),
         ],
-        slots: [])
+        slots: [Slot(name: "eye", bone: 0, drawOrder: 6, variants: ["default", "closed", "wide"])])
 }
 
 private let hips = 0
 private let legs = 1
 private let arms = 2
+
+private let eye = 0
+private let closed = 1
+private let wide = 2
 
 final class AnimatorTests: XCTestCase {
 
@@ -43,6 +48,22 @@ final class AnimatorTests: XCTestCase {
 
     private func rotation(_ animator: Animator, _ bone: Int) -> Float {
         animator.pose.local[bone].rotation
+    }
+
+    /// A clip keying the eye's variant and/or visibility, each with one key at `keyTime`.
+    private func eyeClip(_ name: String, variant: String? = nil, visible: Bool? = nil, keyTime: Float = 0,
+                         loops: Bool = true, duration: Float = 1) throws -> ResolvedClip {
+        try AnimationClip(
+            name: name, duration: duration, loops: loops, tracks: [],
+            slots: [SlotTrack(
+                slot: "eye",
+                variant: variant.map { [StepKey(time: keyTime, value: $0)] } ?? [],
+                visible: visible.map { [StepKey(time: keyTime, value: $0)] } ?? [])]
+        ).resolved(for: rig)
+    }
+
+    private func eyeState(_ animator: Animator) -> SlotState {
+        animator.pose.slots[eye]
     }
 
     // MARK: - Time
@@ -261,6 +282,104 @@ final class AnimatorTests: XCTestCase {
 
         XCTAssertEqual(rotation(animator, hips), 4, accuracy: epsilon)
         XCTAssertEqual(rotation(animator, arms), -5, accuracy: epsilon)
+    }
+
+    // MARK: - Slot channels
+
+    /// A one-shot override keying a slot the base also keys: the override's
+    /// value at full weight and above half, the base's from half down. The
+    /// finish frame is still full weight; the fade starts on the next update.
+    func testOverrideSlotHoldsPastHalfWeightAndDropsToTheBaseAtHalf() throws {
+        let animator = Animator(definition: rig)
+        animator.play(try eyeClip("squint", variant: "closed"))
+        animator.play(try eyeClip("stare", variant: "wide", loops: false, duration: 0.5),
+                      layer: 1, fadeOutWhenFinished: 0.5)
+
+        animator.update(dt: 0)
+        XCTAssertEqual(eyeState(animator).variant, wide)
+        animator.update(dt: 0.5)
+        XCTAssertEqual(eyeState(animator).variant, wide, "finished this frame, weight still 1")
+        animator.update(dt: 0.125)
+        XCTAssertEqual(animator.weight(layer: 1), 0.75, accuracy: epsilon)
+        XCTAssertEqual(eyeState(animator).variant, wide)
+        animator.update(dt: 0.125)
+        XCTAssertEqual(animator.weight(layer: 1), 0.5, accuracy: epsilon)
+        XCTAssertEqual(eyeState(animator).variant, closed, "at exactly half the old side keeps it")
+        animator.update(dt: 0.125)
+        XCTAssertEqual(eyeState(animator).variant, closed)
+        animator.update(dt: 0.125)
+        XCTAssertNil(animator.currentClipName(layer: 1))
+        XCTAssertEqual(eyeState(animator).variant, closed)
+    }
+
+    func testCrossfadeHandsASlotToTheIncomingClipPastTheMidpoint() throws {
+        let animator = Animator(definition: rig)
+        animator.play(try eyeClip("squint", variant: "closed"))
+        animator.update(dt: 0)
+
+        animator.play(try eyeClip("stare", variant: "wide"), crossfade: 0.4)
+        animator.update(dt: 0.1)
+        XCTAssertEqual(eyeState(animator).variant, closed, "blend 0.25")
+        animator.update(dt: 0.1)
+        XCTAssertEqual(eyeState(animator).variant, closed, "blend 0.5")
+        animator.update(dt: 0.1)
+        XCTAssertEqual(eyeState(animator).variant, wide, "blend 0.75")
+        animator.update(dt: 0.1)
+        XCTAssertEqual(eyeState(animator).variant, wide)
+    }
+
+    func testLayersCombineTheSlotChannelsTheyEachKey() throws {
+        let animator = Animator(definition: rig)
+        animator.play(try eyeClip("squint", variant: "closed"))
+        animator.play(try eyeClip("hide", visible: false), layer: 1)
+
+        animator.update(dt: 0)
+
+        XCTAssertEqual(eyeState(animator), SlotState(variant: closed, visible: false, drawOrder: 6))
+    }
+
+    func testAnEmptyBaseShowsTheRigDefaultUntilTheOverrideWeightPassesHalf() throws {
+        let animator = Animator(definition: rig)
+        animator.play(try eyeClip("stare", variant: "wide"), layer: 1, crossfade: 0.4)
+
+        animator.update(dt: 0.1)
+        XCTAssertEqual(eyeState(animator).variant, 0, "weight 0.25")
+        animator.update(dt: 0.1)
+        XCTAssertEqual(eyeState(animator).variant, 0, "weight 0.5")
+        animator.update(dt: 0.1)
+        XCTAssertEqual(eyeState(animator).variant, wide, "weight 0.75")
+    }
+
+    func testAnOverrideWithNoTrackForTheSlotLeavesTheBaseValue() throws {
+        let animator = Animator(definition: rig)
+        animator.play(try eyeClip("squint", variant: "closed", visible: false))
+        animator.play(try hold("slash", bone: "arms", at: 2), layer: 1)
+
+        animator.update(dt: 0)
+
+        XCTAssertEqual(eyeState(animator), SlotState(variant: closed, visible: false, drawOrder: 6))
+        XCTAssertEqual(rotation(animator, arms), 2, accuracy: epsilon)
+    }
+
+    func testAnOverrideTrackWithNoKeysOnAChannelLeavesTheBaseValue() throws {
+        let animator = Animator(definition: rig)
+        animator.play(try eyeClip("squint", variant: "closed", visible: false))
+        animator.play(try eyeClip("stare", variant: "wide"), layer: 1)
+
+        animator.update(dt: 0)
+
+        XCTAssertEqual(eyeState(animator), SlotState(variant: wide, visible: false, drawOrder: 6))
+    }
+
+    func testAnOverrideWhoseFirstKeyIsStillAheadLeavesTheBaseValue() throws {
+        let animator = Animator(definition: rig)
+        animator.play(try eyeClip("squint", variant: "closed"))
+        animator.play(try eyeClip("stare", variant: "wide", keyTime: 0.5), layer: 1)
+
+        animator.update(dt: 0)
+        XCTAssertEqual(eyeState(animator).variant, closed)
+        animator.update(dt: 0.5)
+        XCTAssertEqual(eyeState(animator).variant, wide)
     }
 
     // MARK: - Callbacks

@@ -40,6 +40,13 @@ final class AnimationFilesTests: XCTestCase {
                 BoneTrack(bone: "hips", position: [Keyframe(time: 0, value: Vec2(0, 0)),
                                                    Keyframe(time: 1.2, value: Vec2(0, 0.3), easing: .easeOutBack)])
             ],
+            slots: [
+                SlotTrack(slot: "arm",
+                          variant: [StepKey(time: 0, value: "default"), StepKey(time: 0.6, value: "raised")],
+                          visible: [StepKey(time: 0.3, value: false)],
+                          drawOrder: [StepKey(time: 0, value: 4)]),
+                SlotTrack(slot: "torso", visible: [StepKey(time: 1, value: false)])  // two channels left out
+            ],
             events: [AnimationEvent(time: 0.6, name: "peak")])
     }
 
@@ -83,6 +90,23 @@ final class AnimationFilesTests: XCTestCase {
         XCTAssertTrue(text.contains("\n"), "pretty-printed")
     }
 
+    /// A clip is always written as version 2, with its slot tracks, even one that has none.
+    func testAWrittenClipCarriesTheVersionAndItsSlotTracks() throws {
+        let text = String(decoding: try AnimationFiles.data(for: makeClip()), as: UTF8.self)
+        for key in ["\"version\" : 2", "\"slots\"", "\"slot\"", "\"variant\"", "\"visible\"", "\"drawOrder\""] {
+            XCTAssertTrue(text.contains(key), "missing \(key)")
+        }
+        let slots = try XCTUnwrap(text.range(of: "\"slots\""))
+        let tracks = try XCTUnwrap(text.range(of: "\"tracks\""))
+        XCTAssertFalse(text[slots.upperBound..<tracks.lowerBound].contains("easing"), "step keys carry no easing")
+
+        let bare = AnimationClip(name: "still", duration: 1, loops: true, tracks: [])
+        let bareText = String(decoding: try AnimationFiles.data(for: bare), as: UTF8.self)
+        XCTAssertTrue(bareText.contains("\"version\" : 2"))
+        XCTAssertTrue(bareText.contains("\"slots\" : [\n\n  ]") || bareText.contains("\"slots\" : [ ]")
+                      || bareText.contains("\"slots\" : []"), bareText)
+    }
+
     // MARK: - Hand-written files
 
     func testJSON5CommentsTrailingCommasAndLeftOutFieldsLoad() throws {
@@ -110,16 +134,51 @@ final class AnimationFilesTests: XCTestCase {
         XCTAssertEqual(rig.slots, [])
     }
 
+    /// A version 1 clip, with or without the key, is a version 2 clip with no slot tracks.
     func testClipFieldsLeftOutTakeTheirDefaults() throws {
-        let clip = try AnimationFiles.clip(from: data("""
+        let versionless = try AnimationFiles.clip(from: data("""
             { name: "idle", duration: 1, loops: true,
               tracks: [ { bone: "arm", rotation: [ { time: 0, value: 0.5 } ] } ] }
             """))
+        let version1 = try AnimationFiles.clip(from: data("""
+            { version: 1, name: "idle", duration: 1, loops: true,
+              tracks: [ { bone: "arm", rotation: [ { time: 0, value: 0.5 } ] } ] }
+            """))
 
-        XCTAssertEqual(clip, AnimationClip(
+        let expected = AnimationClip(
             name: "idle", duration: 1, loops: true,
             tracks: [BoneTrack(bone: "arm", rotation: [Keyframe(time: 0, value: 0.5, easing: .linear)])],
-            events: []))
+            slots: [], events: [])
+        XCTAssertEqual(versionless, expected)
+        XCTAssertEqual(version1, expected)
+    }
+
+    func testSlotTrackChannelsLeftOutHaveNoKeys() throws {
+        let clip = try AnimationFiles.clip(from: data("""
+            { version: 2, name: "blink", duration: 1, loops: true, tracks: [],
+              slots: [ { slot: "eye", variant: [ { time: 0.5, value: "closed" } ] } ] }
+            """))
+
+        XCTAssertEqual(clip.slots, [SlotTrack(slot: "eye", variant: [StepKey(time: 0.5, value: "closed")],
+                                              visible: [], drawOrder: [])])
+    }
+
+    func testAStepKeyWithAStrayEasingStillLoads() throws {
+        let clip = try AnimationFiles.clip(from: data("""
+            { version: 2, name: "blink", duration: 1, loops: true, tracks: [],
+              slots: [ { slot: "eye", visible: [ { time: 0.5, value: false, easing: "easeInQuad" } ] } ] }
+            """))
+
+        XCTAssertEqual(clip.slots[0].visible, [StepKey(time: 0.5, value: false)])
+    }
+
+    func testClipVersionsThisEngineDoesNotReadAreRefused() {
+        for version in [0, 3] {
+            let file = data("{ version: \(version), name: \"x\", duration: 1, loops: true, tracks: [] }")
+            XCTAssertThrowsError(try AnimationFiles.clip(from: file)) { error in
+                XCTAssertEqual(error as? SkeletonError, .unsupportedClipVersion(version))
+            }
+        }
     }
 
     // MARK: - The format, pinned
@@ -151,11 +210,18 @@ final class AnimationFilesTests: XCTestCase {
             """))
         let clip = try AnimationFiles.clip(from: data("""
             {
+              "version": 2,
               "name": "swing", "duration": 0.5, "loops": false,
               "tracks": [
                 { "bone": "arm",
                   "rotation": [ { "time": 0, "value": 0.5, "easing": "easeOutQuad" } ],
                   "position": [ { "time": 0.25, "value": [1, 0.2], "easing": "linear" } ] }
+              ],
+              "slots": [
+                { "slot": "arm",
+                  "variant": [ { "time": 0, "value": "raised" } ],
+                  "visible": [ { "time": 0.1, "value": false } ],
+                  "drawOrder": [ { "time": 0.2, "value": 5 } ] }
               ],
               "events": [ { "time": 0.25, "name": "hit" } ]
             }
@@ -175,6 +241,10 @@ final class AnimationFilesTests: XCTestCase {
             tracks: [BoneTrack(bone: "arm",
                                rotation: [Keyframe(time: 0, value: 0.5, easing: .easeOutQuad)],
                                position: [Keyframe(time: 0.25, value: Vec2(1, 0.2))])],
+            slots: [SlotTrack(slot: "arm",
+                              variant: [StepKey(time: 0, value: "raised")],
+                              visible: [StepKey(time: 0.1, value: false)],
+                              drawOrder: [StepKey(time: 0.2, value: 5)])],
             events: [AnimationEvent(time: 0.25, name: "hit")]))
     }
 

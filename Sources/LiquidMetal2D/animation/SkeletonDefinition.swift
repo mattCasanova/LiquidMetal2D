@@ -82,6 +82,10 @@ public enum SkeletonError: Error, Equatable {
     case unknownBone(String)
     case slotBoneOutOfRange(slot: String)
     case keysNotSorted(bone: String)
+    /// A clip's slot track has keys out of time order on one of its channels.
+    case slotKeysNotSorted(slot: String)
+    /// A clip has two slot tracks naming the same slot.
+    case duplicateSlotTrack(slot: String)
     case invalidDuration(clip: String)
     case unknownTexture(String)
     case eventOutOfRange(clip: String, event: String)
@@ -99,6 +103,8 @@ public enum SkeletonError: Error, Equatable {
     case rigNeedsMigration
     /// A rig file from a newer engine than this one.
     case unsupportedRigVersion(Int)
+    /// A clip file whose `version` this engine doesn't read (it reads 1 and 2).
+    case unsupportedClipVersion(Int)
     /// An ``IKConstraint``'s lower bone isn't a child of its upper bone.
     case ikBonesNotChained(upper: String, lower: String)
     /// An ``IKConstraint`` segment is zero long: the lower bone sits on the

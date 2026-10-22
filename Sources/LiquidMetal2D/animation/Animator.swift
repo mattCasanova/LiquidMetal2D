@@ -19,6 +19,12 @@
 /// - **Layer weight** — a layer fades in from nothing when it starts, and out
 ///   again on ``stop(layer:fadeOut:)``.
 ///
+/// Slot channels (variant, visibility, draw order) can't blend, so they step:
+/// a clip owns a channel from its first key on, the incoming clip of a
+/// crossfade once the fade passes its midpoint, a layer once its weight
+/// passes 0.5. At exactly the midpoint the old side keeps it. A channel no
+/// clip on a layer keys shows what the layer below says, or the rig's default.
+///
 /// Clip events (footsteps, a sword release) are reported through ``onEvent``
 /// from each layer's current clip. A clip being crossfaded away stays quiet.
 ///
@@ -83,7 +89,7 @@ public final class Animator {
         fadeOutWhenFinished: Float? = nil
     ) {
         checkLayer(index)
-        precondition(clip.boneCount == definition.bones.count,
+        precondition(clip.boneCount == definition.bones.count && clip.slotCount == definition.slots.count,
                      "Clip \(clip.name) was resolved for a different rig")
 
         if !restart, let playing = layers[index].current, playing.clip.name == clip.name {

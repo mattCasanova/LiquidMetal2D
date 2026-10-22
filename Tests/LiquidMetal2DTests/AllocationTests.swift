@@ -380,6 +380,42 @@ final class AllocationTests: XCTestCase {
         XCTAssertEqual(count, 0)
     }
 
+    /// Slot keys through both of the animator's fades at once: a crossfade in
+    /// progress on layer 0 and an override at partial weight on layer 1, so
+    /// every `setBlend` takes its middle branch. A single full-weight clip
+    /// would never copy slot state through the blend.
+    func testSlotKeyedClipsWithFadesInProgressAllocateNothing() throws {
+        try requireOptimizedBuild()
+        let rig = makeArmRig()
+        let root = GameObj()
+        keepAlive.append(root)
+        let skeleton = try SkeletonComponent(
+            parent: root, definition: rig, skin: makeArmSkin("a"), defaultTextureID: 0, textureIDs: ["a": 1])
+        func clip(_ name: String, _ track: SlotTrack) throws -> ResolvedClip {
+            try AnimationClip(name: name, duration: 1, loops: true, tracks: [], slots: [track]).resolved(for: rig)
+        }
+        let bent = try clip("bent", SlotTrack(slot: "forearm", variant: [StepKey(time: 0, value: "bent")]))
+        let straight = try clip("straight", SlotTrack(
+            slot: "forearm",
+            variant: [StepKey(time: 0, value: "default")], visible: [StepKey(time: 0.5, value: false)]))
+        let raised = try clip("raised", SlotTrack(slot: "forearm", drawOrder: [StepKey(time: 0, value: 3)]))
+        skeleton.animator.play(bent)
+        skeleton.update(dt: 1 / 60)
+        skeleton.animator.play(straight, crossfade: 10)
+        skeleton.animator.play(raised, layer: 1, crossfade: 10)
+        skeleton.update(dt: 1 / 60)
+
+        let count = AllocationCounter.count {
+            for _ in 0..<60 {
+                skeleton.update(dt: 1 / 60)
+            }
+        }
+
+        XCTAssertEqual(count, 0)
+        XCTAssertGreaterThan(skeleton.animator.weight(layer: 1), 0, "the fades are still running")
+        XCTAssertLessThan(skeleton.animator.weight(layer: 1), 1)
+    }
+
     private func makeArmRig() -> SkeletonDefinition {
         SkeletonDefinition(
             bones: [Bone(name: "upper", parent: nil, length: 2, rest: RigidTransform2D()),
