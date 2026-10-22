@@ -343,13 +343,11 @@ final class AllocationTests: XCTestCase {
     /// bone transforms are reused, and moving the target in place allocates nothing.
     func testSkeletonUpdateWithIKAllocatesNothing() throws {
         try requireOptimizedBuild()
-        let rig = SkeletonDefinition(
-            bones: [Bone(name: "upper", parent: nil, length: 2, rest: RigidTransform2D()),
-                    Bone(name: "lower", parent: 0, length: 1.5, rest: RigidTransform2D(position: Vec2(2, 0)))],
-            attachments: [Attachment(name: "forearm", bone: 1, size: Vec2(1.5, 0.3), offset: Vec2(0.75, 0))])
+        let rig = makeArmRig()
         let root = GameObj()
         keepAlive.append(root)
-        let skeleton = try SkeletonComponent(parent: root, definition: rig, defaultTextureID: 0)
+        let skeleton = try SkeletonComponent(
+            parent: root, definition: rig, skin: makeArmSkin("a"), defaultTextureID: 0, textureIDs: ["a": 1])
         skeleton.ikConstraints = [try IKConstraint(upper: 0, lower: 1, in: rig, target: Vec2(1, 2))]
         skeleton.update(dt: 1 / 60)
 
@@ -361,6 +359,37 @@ final class AllocationTests: XCTestCase {
         }
 
         XCTAssertEqual(count, 0)
+    }
+
+    /// Switching skins rebinds every part from the component's own tables.
+    func testUseSkinAllocatesNothing() throws {
+        try requireOptimizedBuild()
+        let root = GameObj()
+        keepAlive.append(root)
+        let skins = [makeArmSkin("a"), makeArmSkin("b")]
+        let skeleton = try SkeletonComponent(
+            parent: root, definition: makeArmRig(), skin: skins[0], defaultTextureID: 0, textureIDs: ["a": 1, "b": 2])
+        try skeleton.use(skin: skins[1])
+
+        let count = AllocationCounter.count {
+            for frame in 0..<50 {
+                try? skeleton.use(skin: skins[frame % 2])
+            }
+        }
+
+        XCTAssertEqual(count, 0)
+    }
+
+    private func makeArmRig() -> SkeletonDefinition {
+        SkeletonDefinition(
+            bones: [Bone(name: "upper", parent: nil, length: 2, rest: RigidTransform2D()),
+                    Bone(name: "lower", parent: 0, length: 1.5, rest: RigidTransform2D(position: Vec2(2, 0)))],
+            slots: [Slot(name: "forearm", bone: 1, variants: ["default", "bent"])])
+    }
+
+    private func makeArmSkin(_ texture: String) -> Skin {
+        Skin(name: texture, parts: [
+            "forearm": SkinPart(size: Vec2(1.5, 0.3), offset: Vec2(0.75, 0), textureName: texture)])
     }
 
     // MARK: - Helpers

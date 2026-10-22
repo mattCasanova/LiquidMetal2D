@@ -9,7 +9,7 @@ private func makeRig() -> SkeletonDefinition {
             Bone(name: "legs", parent: 0, length: 1, rest: .identity),
             Bone(name: "arms", parent: 0, length: 1, rest: .identity),
         ],
-        attachments: [])
+        slots: [])
 }
 
 private let hips = 0

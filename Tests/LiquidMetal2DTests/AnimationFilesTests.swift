@@ -1,8 +1,9 @@
 import XCTest
 @testable import LiquidMetal2D
 
-/// Rig and clip files: round trips, hand-written JSON5, fields left out, and the
-/// exact key names (a file written today must still load after any refactor).
+/// Rig, skin and clip files: round trips, hand-written JSON5, fields left out,
+/// the exact key names (a file written today must still load after any
+/// refactor), and the version 1 rig migration.
 final class AnimationFilesTests: XCTestCase {
 
     private func data(_ text: String) -> Data { Data(text.utf8) }
@@ -15,12 +16,19 @@ final class AnimationFilesTests: XCTestCase {
                 Bone(name: "arm", parent: 1, length: 1.6,
                      rest: RigidTransform2D(position: Vec2(2.7, 0), rotation: 3.1415927))
             ],
-            attachments: [
-                Attachment(name: "torso", bone: 1, size: Vec2(3, 0.5), offset: Vec2(1.5, 0)),
-                Attachment(name: "arm", bone: 2, size: Vec2(1.6, 0.4), offset: Vec2(0.8, 0), rotation: 0.1,
-                           textureName: "limbs", region: Vec4(0.5, 0.5, 0, 0.5), tint: Vec4(0.2, 0.4, 0.6, 1),
-                           drawOrder: 3)
+            slots: [
+                Slot(name: "torso", bone: 1),
+                Slot(name: "arm", bone: 2, drawOrder: 3, variants: ["default", "raised"])
             ])
+    }
+
+    private func makeSkin() -> Skin {
+        Skin(name: "default", parts: [
+            "torso": SkinPart(size: Vec2(3, 0.5), offset: Vec2(1.5, 0)),
+            "arm": SkinPart(size: Vec2(1.6, 0.4), offset: Vec2(0.8, 0), rotation: 0.1, tint: Vec4(0.2, 0.4, 0.6, 1),
+                            images: ["default": SkinImage(textureName: "limbs", region: Vec4(0.5, 0.5, 0, 0.5)),
+                                     "raised": SkinImage(textureName: "limbs", region: Vec4(0.5, 0.5, 0.5, 0.5))])
+        ])
     }
 
     private func makeClip() -> AnimationClip {
@@ -35,26 +43,43 @@ final class AnimationFilesTests: XCTestCase {
             events: [AnimationEvent(time: 0.6, name: "peak")])
     }
 
+    /// A rig in the version 1 shape: `attachments` carrying the image fields, no `version`.
+    private let rigV1 = """
+        {
+          "attachments" : [
+            { "bone" : 1, "drawOrder" : 0, "name" : "torso", "offset" : [ 1.5, 0 ], "region" : [ 1, 1, 0, 0 ],
+              "rotation" : 0, "size" : [ 3, 0.5 ], "tint" : [ 1, 1, 1, 1 ] },
+            { "bone" : 2, "drawOrder" : 3, "name" : "arm", "offset" : [ 0.8, 0 ], "region" : [ 0.5, 0.5, 0, 0.5 ],
+              "rotation" : 0.1, "size" : [ 1.6, 0.4 ], "textureName" : "limbs", "tint" : [ 0.2, 0.4, 0.6, 1 ] }
+          ],
+          "bones" : [
+            { "length" : 0, "name" : "hips", "rest" : { "position" : [ 0, 0 ], "rotation" : 0 } },
+            { "length" : 3, "name" : "spine", "parent" : 0,
+              "rest" : { "position" : [ 0, 0 ], "rotation" : 1.5707964 } },
+            { "length" : 1.6, "name" : "arm", "parent" : 1,
+              "rest" : { "position" : [ 2.7, 0 ], "rotation" : 3.1415927 } }
+          ]
+        }
+        """
+
     // MARK: - Round trip
 
-    func testRigAndClipRoundTrip() throws {
-        let rig = makeRig()
-        let clip = makeClip()
-
-        XCTAssertEqual(try AnimationFiles.rig(from: AnimationFiles.data(for: rig)), rig)
-        XCTAssertEqual(try AnimationFiles.clip(from: AnimationFiles.data(for: clip)), clip)
+    func testRigSkinAndClipRoundTrip() throws {
+        XCTAssertEqual(try AnimationFiles.rig(from: AnimationFiles.data(for: makeRig())), makeRig())
+        XCTAssertEqual(try AnimationFiles.skin(from: AnimationFiles.data(for: makeSkin())), makeSkin())
+        XCTAssertEqual(try AnimationFiles.clip(from: AnimationFiles.data(for: makeClip())), makeClip())
     }
 
     /// Written files spell out defaults too, and sort their keys so they diff cleanly.
     func testWritingListsEveryFieldInKeyOrder() throws {
         let text = String(decoding: try AnimationFiles.data(for: makeRig()), as: UTF8.self)
 
-        for key in ["\"drawOrder\"", "\"region\"", "\"tint\"", "\"rotation\"", "\"position\""] {
+        for key in ["\"version\" : 2", "\"drawOrder\"", "\"variants\"", "\"rotation\"", "\"position\""] {
             XCTAssertTrue(text.contains(key), "missing \(key)")
         }
-        let attachments = try XCTUnwrap(text.range(of: "\"attachments\""))
         let bones = try XCTUnwrap(text.range(of: "\"bones\""))
-        XCTAssertLessThan(attachments.lowerBound, bones.lowerBound, "keys are sorted")
+        let slots = try XCTUnwrap(text.range(of: "\"slots\""))
+        XCTAssertLessThan(bones.lowerBound, slots.lowerBound, "keys are sorted")
         XCTAssertTrue(text.contains("\n"), "pretty-printed")
     }
 
@@ -64,18 +89,25 @@ final class AnimationFilesTests: XCTestCase {
         let rig = try AnimationFiles.rig(from: data("""
             // A one-bone rig, written by hand.
             {
+              version: 2,
               bones: [
                 { name: "arm", length: 2, rest: {}, },  // no parent: a root; rest at zero
               ],
-              attachments: [
-                { name: "arm", bone: 0, size: [2, 0.5], offset: [1, 0], },
+              slots: [
+                { name: "arm", bone: 0, },  // draw order 0, variants ["default"]
               ],
             }
             """))
 
         XCTAssertEqual(rig, SkeletonDefinition(
             bones: [Bone(name: "arm", parent: nil, length: 2, rest: .identity)],
-            attachments: [Attachment(name: "arm", bone: 0, size: Vec2(2, 0.5), offset: Vec2(1, 0))]))
+            slots: [Slot(name: "arm", bone: 0, drawOrder: 0, variants: ["default"])]))
+    }
+
+    func testRigWithoutSlotsLoads() throws {
+        let rig = try AnimationFiles.rig(
+            from: data("{ version: 2, bones: [ { name: \"arm\", length: 2, rest: {} } ] }"))
+        XCTAssertEqual(rig.slots, [])
     }
 
     func testClipFieldsLeftOutTakeTheirDefaults() throws {
@@ -93,18 +125,28 @@ final class AnimationFilesTests: XCTestCase {
     // MARK: - The format, pinned
 
     /// Every key spelled out, as plain JSON. If a rename breaks this test, it
-    /// breaks every rig and clip file already written.
+    /// breaks every rig, skin and clip file already written.
     func testFilesInTodaysShapeKeepLoading() throws {
         let rig = try AnimationFiles.rig(from: data("""
             {
+              "version": 2,
               "bones": [
                 { "name": "root", "length": 1, "rest": { "position": [0, 0], "rotation": 0 } },
                 { "name": "arm", "parent": 0, "length": 2, "rest": { "position": [1, 0], "rotation": 0.5 } }
               ],
-              "attachments": [
-                { "name": "arm", "bone": 1, "size": [2, 0.5], "offset": [1, 0], "rotation": 0.25,
-                  "textureName": "limbs", "region": [0.5, 1, 0.5, 0], "tint": [1, 0, 0, 1], "drawOrder": 2 }
+              "slots": [
+                { "name": "arm", "bone": 1, "drawOrder": 2, "variants": ["default", "raised"] }
               ]
+            }
+            """))
+        let skin = try AnimationFiles.skin(from: data("""
+            {
+              "name": "thug1",
+              "parts": {
+                "arm": { "size": [2, 0.5], "offset": [1, 0], "rotation": 0.25, "tint": [1, 0, 0, 1],
+                         "images": { "default": { "textureName": "limbs", "region": [0.5, 1, 0.5, 0] },
+                                     "raised": { "textureName": "limbs_up" } } }
+              }
             }
             """))
         let clip = try AnimationFiles.clip(from: data("""
@@ -123,9 +165,11 @@ final class AnimationFilesTests: XCTestCase {
             bones: [Bone(name: "root", parent: nil, length: 1, rest: .identity),
                     Bone(name: "arm", parent: 0, length: 2,
                          rest: RigidTransform2D(position: Vec2(1, 0), rotation: 0.5))],
-            attachments: [Attachment(name: "arm", bone: 1, size: Vec2(2, 0.5), offset: Vec2(1, 0), rotation: 0.25,
-                                     textureName: "limbs", region: Vec4(0.5, 1, 0.5, 0), tint: Vec4(1, 0, 0, 1),
-                                     drawOrder: 2)]))
+            slots: [Slot(name: "arm", bone: 1, drawOrder: 2, variants: ["default", "raised"])]))
+        XCTAssertEqual(skin, Skin(name: "thug1", parts: [
+            "arm": SkinPart(size: Vec2(2, 0.5), offset: Vec2(1, 0), rotation: 0.25, tint: Vec4(1, 0, 0, 1),
+                            images: ["default": SkinImage(textureName: "limbs", region: Vec4(0.5, 1, 0.5, 0)),
+                                     "raised": SkinImage(textureName: "limbs_up")])]))
         XCTAssertEqual(clip, AnimationClip(
             name: "swing", duration: 0.5, loops: false,
             tracks: [BoneTrack(bone: "arm",
@@ -134,13 +178,67 @@ final class AnimationFilesTests: XCTestCase {
             events: [AnimationEvent(time: 0.25, name: "hit")]))
     }
 
+    // MARK: - Version 1 rigs
+
+    /// A version 1 rig becomes the same bones, one single-variant slot per
+    /// attachment, and a `default` skin with the attachments' placement and images.
+    func testVersion1RigMigratesToARigAndADefaultSkin() throws {
+        let (rig, skin) = try AnimationFiles.migrate(rigV1: data(rigV1))
+
+        var expectedRig = makeRig()
+        expectedRig.slots[1].variants = ["default"]
+        var expectedSkin = makeSkin()
+        expectedSkin.parts["arm"]?.images["raised"] = nil
+        XCTAssertEqual(rig, expectedRig)
+        XCTAssertEqual(skin, expectedSkin)
+        XCTAssertEqual(skin.name, "default")
+    }
+
+    /// The demo's stick figure as it was written in version 1 (kept in `Fixtures/`)
+    /// migrates to exactly the version 2 rig and the skin the demo ships now.
+    func testTheStickFigureVersion1FileMigratesToTheDemosFiles() throws {
+        let fixture = try XCTUnwrap(Bundle.module.url(
+            forResource: "stickfigure-v1.rig", withExtension: "json", subdirectory: "Fixtures"))
+        let animations = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Demo/LiquidMetal2D-Demo/Animations")
+
+        let (rig, skin) = try AnimationFiles.migrate(rigV1: Data(contentsOf: fixture))
+
+        XCTAssertEqual(rig.bones.count, 11)
+        XCTAssertEqual(rig.slots.count, 24)
+        XCTAssertEqual(rig.slots.map(\.drawOrder), Array(0..<24), "one slot per attachment, in draw order")
+        XCTAssertTrue(rig.slots.allSatisfy { $0.variants == ["default"] })
+        XCTAssertEqual(skin.parts.count, 24)
+        XCTAssertEqual(skin.parts["head"]?.images["default"]?.textureName, "disc")
+        XCTAssertNil(skin.parts["sword"]?.images["default"]?.textureName, "the sword is a tinted white quad")
+        XCTAssertEqual(try AnimationFiles.data(for: rig),
+                       try Data(contentsOf: animations.appendingPathComponent("stickfigure.rig.json")))
+        XCTAssertEqual(try AnimationFiles.data(for: skin),
+                       try Data(contentsOf: animations.appendingPathComponent("stickfigure.skin.json")))
+    }
+
+    func testVersion1RigIsRefusedByTheOrdinaryReader() {
+        XCTAssertThrowsError(try AnimationFiles.rig(from: data(rigV1))) { error in
+            XCTAssertEqual(error as? SkeletonError, .rigNeedsMigration)
+        }
+    }
+
+    func testARigFromANewerEngineIsRefusedByVersion() {
+        let file = data("{ version: 3, bones: [ { name: \"arm\", length: 2, rest: {} } ] }")
+
+        XCTAssertThrowsError(try AnimationFiles.rig(from: file)) { error in
+            XCTAssertEqual(error as? SkeletonError, .unsupportedRigVersion(3))
+        }
+    }
+
     // MARK: - Bad files
 
     func testAChildBeforeItsParentDecodesButFailsValidation() {
         let file = data("""
-            { "bones": [ { "name": "child", "parent": 1, "length": 1, "rest": {} },
-                         { "name": "root", "length": 1, "rest": {} } ],
-              "attachments": [] }
+            { "version": 2,
+              "bones": [ { "name": "child", "parent": 1, "length": 1, "rest": {} },
+                         { "name": "root", "length": 1, "rest": {} } ] }
             """)
 
         XCTAssertNoThrow(try AnimationFiles.makeDecoder().decode(SkeletonDefinition.self, from: file))
@@ -151,15 +249,15 @@ final class AnimationFilesTests: XCTestCase {
 
     func testAMissingRequiredFieldNamesTheKey() {
         let file = data("""
-            { "bones": [ { "name": "arm", "length": 1, "rest": {} } ],
-              "attachments": [ { "name": "arm", "bone": 0, "offset": [1, 0] } ] }
+            { "version": 2, "bones": [ { "name": "arm", "length": 1, "rest": {} } ],
+              "slots": [ { "name": "arm" } ] }
             """)
 
         XCTAssertThrowsError(try AnimationFiles.rig(from: file)) { error in
             guard case DecodingError.keyNotFound(let key, _) = error else {
                 return XCTFail("expected keyNotFound, got \(error)")
             }
-            XCTAssertEqual(key.stringValue, "size")
+            XCTAssertEqual(key.stringValue, "bone")
         }
     }
 
@@ -175,16 +273,19 @@ final class AnimationFilesTests: XCTestCase {
 
     // MARK: - Files on disk
 
-    func testLoadsRigAndClipFiles() throws {
+    func testLoadsRigSkinAndClipFiles() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let rigURL = folder.appendingPathComponent("figure.rig.json")
+        let skinURL = folder.appendingPathComponent("default.skin.json")
         let clipURL = folder.appendingPathComponent("wave.clip.json")
         try AnimationFiles.data(for: makeRig()).write(to: rigURL)
+        try AnimationFiles.data(for: makeSkin()).write(to: skinURL)
         try AnimationFiles.data(for: makeClip()).write(to: clipURL)
 
         XCTAssertEqual(try AnimationFiles.loadRig(at: rigURL), makeRig())
+        XCTAssertEqual(try AnimationFiles.loadSkin(at: skinURL), makeSkin())
         XCTAssertEqual(try AnimationFiles.loadClip(at: clipURL), makeClip())
         XCTAssertThrowsError(try AnimationFiles.loadRig(at: folder.appendingPathComponent("missing.rig.json")))
     }

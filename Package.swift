@@ -31,6 +31,9 @@ let package = Package(
             ]),
         .testTarget(
             name: "LiquidMetal2DTests",
-            dependencies: ["LiquidMetal2D"]),
+            dependencies: ["LiquidMetal2D"],
+            resources: [
+                .copy("Fixtures"),
+            ]),
     ]
 )

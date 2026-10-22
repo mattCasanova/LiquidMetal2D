@@ -27,84 +27,78 @@ public struct Bone: Codable, Equatable, Sendable {
     }
 }
 
-/// A drawn quad pinned to a bone.
-public struct Attachment: Codable, Equatable, Sendable {
+/// A named place on a bone where a ``Skin`` puts a quad.
+///
+/// The rig keeps only what the animation needs: which bone, the draw order
+/// (clips key it, so it must mean the same thing on every skin) and the
+/// names of the variants a clip may switch between (`default`, `closed`,
+/// `open`). Size, offset and images live in the skin's ``SkinPart``.
+public struct Slot: Codable, Equatable, Sendable {
+    /// The variant every slot has, at index 0: what a skin must supply.
+    public static let defaultVariant = "default"
+
     public var name: String
-    /// Index of the bone this quad follows.
+    /// Index of the bone this slot follows.
     public var bone: Int
-    /// Quad size in world units, before the skeleton's scale.
-    public var size: Vec2
-    /// Quad centre in bone space. A box that runs along the bone uses `Vec2(length / 2, 0)`.
-    public var offset: Vec2
-    /// Extra rotation relative to the bone, usually 0.
-    public var rotation: Float
-    /// Texture to draw with; `nil` means the engine's default white texture.
-    public var textureName: String?
-    /// Texture region as `texTrans` (scaleU, scaleV, offsetU, offsetV). The whole texture is `(1, 1, 0, 0)`.
-    public var region: Vec4
-    public var tint: Vec4
     /// Higher draws later, on top.
     public var drawOrder: Int
+    /// Variant names, `default` first. A clip keys these by name.
+    public var variants: [String]
 
-    public init(
-        name: String,
-        bone: Int,
-        size: Vec2,
-        offset: Vec2,
-        rotation: Float = 0,
-        textureName: String? = nil,
-        region: Vec4 = Vec4(1, 1, 0, 0),
-        tint: Vec4 = Vec4(1, 1, 1, 1),
-        drawOrder: Int = 0
-    ) {
+    public init(name: String, bone: Int, drawOrder: Int = 0, variants: [String] = [Slot.defaultVariant]) {
         self.name = name
         self.bone = bone
-        self.size = size
-        self.offset = offset
-        self.rotation = rotation
-        self.textureName = textureName
-        self.region = region
-        self.tint = tint
         self.drawOrder = drawOrder
+        self.variants = variants
+    }
+
+    /// The index of a variant by name, or `nil`.
+    public func variantIndex(named variant: String) -> Int? {
+        variants.firstIndex(of: variant)
     }
 }
 
-extension Attachment {
+extension Slot {
     private enum CodingKeys: String, CodingKey {
-        case name, bone, size, offset, rotation, textureName, region, tint, drawOrder
+        case name, bone, drawOrder, variants
     }
 
-    /// A file may leave out everything after `offset`; each takes its default
-    /// from ``init(name:bone:size:offset:rotation:textureName:region:tint:drawOrder:)``
-    /// (``AnimationFiles``).
+    /// A file may leave out `drawOrder` (0) and `variants` (`["default"]`) (``AnimationFiles``).
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             name: try container.decode(String.self, forKey: .name),
             bone: try container.decode(Int.self, forKey: .bone),
-            size: try container.decode(Vec2.self, forKey: .size),
-            offset: try container.decode(Vec2.self, forKey: .offset),
-            rotation: try container.decodeIfPresent(Float.self, forKey: .rotation) ?? 0,
-            textureName: try container.decodeIfPresent(String.self, forKey: .textureName),
-            region: try container.decodeIfPresent(Vec4.self, forKey: .region) ?? Vec4(1, 1, 0, 0),
-            tint: try container.decodeIfPresent(Vec4.self, forKey: .tint) ?? Vec4(1, 1, 1, 1),
-            drawOrder: try container.decodeIfPresent(Int.self, forKey: .drawOrder) ?? 0)
+            drawOrder: try container.decodeIfPresent(Int.self, forKey: .drawOrder) ?? 0,
+            variants: try container.decodeIfPresent([String].self, forKey: .variants) ?? [Slot.defaultVariant])
     }
 }
 
-/// Everything that goes wrong with a rig or a clip, by name.
+/// Everything that goes wrong with a rig, a skin or a clip, by name.
 public enum SkeletonError: Error, Equatable {
     case noBones
     case parentNotBeforeChild(bone: String)
     case duplicateBoneName(String)
     case unknownBone(String)
-    case attachmentBoneOutOfRange(attachment: String)
+    case slotBoneOutOfRange(slot: String)
     case keysNotSorted(bone: String)
     case invalidDuration(clip: String)
     case unknownTexture(String)
     case eventOutOfRange(clip: String, event: String)
-    case duplicateAttachmentName(String)
-    case unknownAttachment(String)
+    case duplicateSlotName(String)
+    case unknownSlot(String)
+    /// A slot's variant list is empty or doesn't start with `default`.
+    case variantsNotStartingWithDefault(slot: String)
+    case duplicateVariantName(slot: String, variant: String)
+    /// A skin or a clip names a variant the slot doesn't have.
+    case unknownVariant(slot: String, variant: String)
+    /// A skin part has no image for the `default` variant.
+    case skinMissingDefault(slot: String)
+    /// A rig file in the version 1 shape (no `version`, `attachments` carrying
+    /// the image fields). Read it with ``AnimationFiles/migrate(rigV1:)``.
+    case rigNeedsMigration
+    /// A rig file from a newer engine than this one.
+    case unsupportedRigVersion(Int)
     /// An ``IKConstraint``'s lower bone isn't a child of its upper bone.
     case ikBonesNotChained(upper: String, lower: String)
     /// An ``IKConstraint`` segment is zero long: the lower bone sits on the
@@ -112,16 +106,21 @@ public enum SkeletonError: Error, Equatable {
     case ikBoneHasNoLength(String)
 }
 
-/// A rig: bones stored parents-before-children, plus the quads drawn on them.
+/// A rig: bones stored parents-before-children, plus the slots a skin fills.
 ///
-/// Pure data. Load it, call ``validate()``, then hand it to the solver or a component.
+/// Pure data. Load it, call ``validate()``, then hand it to the solver or a
+/// component with a ``Skin``.
 public struct SkeletonDefinition: Codable, Equatable, Sendable {
-    public var bones: [Bone]
-    public var attachments: [Attachment]
+    /// The rig file shape this engine writes. A file without a `version` is
+    /// version 1 and needs ``AnimationFiles/migrate(rigV1:)``.
+    public static let fileVersion = 2
 
-    public init(bones: [Bone], attachments: [Attachment]) {
+    public var bones: [Bone]
+    public var slots: [Slot]
+
+    public init(bones: [Bone], slots: [Slot] = []) {
         self.bones = bones
-        self.attachments = attachments
+        self.slots = slots
     }
 
     /// Throws the first problem found. A valid rig can be solved in one forward pass.
@@ -138,21 +137,28 @@ public struct SkeletonDefinition: Codable, Equatable, Sendable {
             }
         }
 
-        var seenAttachments = Set<String>()
-        for attachment in attachments {
-            guard bones.indices.contains(attachment.bone) else {
-                throw SkeletonError.attachmentBoneOutOfRange(attachment: attachment.name)
+        var seenSlots = Set<String>()
+        for slot in slots {
+            guard bones.indices.contains(slot.bone) else {
+                throw SkeletonError.slotBoneOutOfRange(slot: slot.name)
             }
-            guard seenAttachments.insert(attachment.name).inserted else {
-                throw SkeletonError.duplicateAttachmentName(attachment.name)
+            guard seenSlots.insert(slot.name).inserted else {
+                throw SkeletonError.duplicateSlotName(slot.name)
+            }
+            guard slot.variants.first == Slot.defaultVariant else {
+                throw SkeletonError.variantsNotStartingWithDefault(slot: slot.name)
+            }
+            var seenVariants = Set<String>()
+            for variant in slot.variants where !seenVariants.insert(variant).inserted {
+                throw SkeletonError.duplicateVariantName(slot: slot.name, variant: variant)
             }
         }
     }
 
-    /// Looks up an attachment by name.
-    public func attachmentIndex(named name: String) throws -> Int {
-        guard let index = attachments.firstIndex(where: { $0.name == name }) else {
-            throw SkeletonError.unknownAttachment(name)
+    /// Looks up a slot by name.
+    public func slotIndex(named name: String) throws -> Int {
+        guard let index = slots.firstIndex(where: { $0.name == name }) else {
+            throw SkeletonError.unknownSlot(name)
         }
         return index
     }
@@ -163,5 +169,36 @@ public struct SkeletonDefinition: Codable, Equatable, Sendable {
             throw SkeletonError.unknownBone(name)
         }
         return index
+    }
+
+    /// The longest variant list of any slot: a component sizes its per-variant tables by it.
+    public var maxVariantCount: Int {
+        slots.reduce(0) { max($0, $1.variants.count) }
+    }
+}
+
+extension SkeletonDefinition {
+    private enum CodingKeys: String, CodingKey {
+        case version, bones, slots
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(Self.fileVersion, forKey: .version)
+        try container.encode(bones, forKey: .bones)
+        try container.encode(slots, forKey: .slots)
+    }
+
+    /// Reads the version 2 shape. A file without a `version` is version 1 and
+    /// throws ``SkeletonError/rigNeedsMigration`` rather than half-loading;
+    /// `slots` may be left out (none).
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        guard version >= Self.fileVersion else { throw SkeletonError.rigNeedsMigration }
+        guard version == Self.fileVersion else { throw SkeletonError.unsupportedRigVersion(version) }
+        self.init(
+            bones: try container.decode([Bone].self, forKey: .bones),
+            slots: try container.decodeIfPresent([Slot].self, forKey: .slots) ?? [])
     }
 }

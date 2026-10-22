@@ -3,9 +3,11 @@ import XCTest
 
 private let degree = GameMath.pi / 180
 
+private let noSkin = Skin(name: "none", parts: [:])
+
 /// A body bone turned 30° with an arm hanging off it: upper arm 2 long, its
 /// joint 1 above the body's origin; forearm 1.5 long at the upper arm's end.
-/// Bones: 0 body, 1 upper, 2 lower. No attachments: the tests read bones.
+/// Bones: 0 body, 1 upper, 2 lower. No slots: the tests read bones.
 private func makeArmRig(jointAt joint: Vec2 = Vec2(2, 0)) -> SkeletonDefinition {
     SkeletonDefinition(
         bones: [
@@ -13,7 +15,7 @@ private func makeArmRig(jointAt joint: Vec2 = Vec2(2, 0)) -> SkeletonDefinition 
             Bone(name: "upper", parent: 0, length: 2, rest: RigidTransform2D(position: Vec2(0, 1))),
             Bone(name: "lower", parent: 1, length: 1.5, rest: RigidTransform2D(position: joint))
         ],
-        attachments: [])
+        slots: [])
 }
 
 final class TwoBoneIKTests: XCTestCase {
@@ -110,7 +112,8 @@ final class TwoBoneIKTests: XCTestCase {
             let root = GameObj()
             root.position = Vec2(10, 5)
             root.rotation = 20 * degree
-            let skeleton = try SkeletonComponent(parent: root, definition: makeArmRig(), defaultTextureID: 0)
+            let skeleton = try SkeletonComponent(
+                parent: root, definition: makeArmRig(), skin: noSkin, defaultTextureID: 0)
             skeleton.scale = 2
             skeleton.flipX = flip
             skeleton.update(dt: 0)
@@ -130,7 +133,8 @@ final class TwoBoneIKTests: XCTestCase {
     func testFlipMirrorsTheBend() throws {
         for flip in [false, true] {
             let root = GameObj()
-            let skeleton = try SkeletonComponent(parent: root, definition: makeArmRig(), defaultTextureID: 0)
+            let skeleton = try SkeletonComponent(
+                parent: root, definition: makeArmRig(), skin: noSkin, defaultTextureID: 0)
             skeleton.flipX = flip
             skeleton.update(dt: 0)
             let shoulder = skeleton.worldTransform(ofBone: 1).position
@@ -152,7 +156,7 @@ final class TwoBoneIKTests: XCTestCase {
 
     func testWeightZeroLeavesTheAnimationAlone() throws {
         let root = GameObj()
-        let skeleton = try SkeletonComponent(parent: root, definition: makeArmRig(), defaultTextureID: 0)
+        let skeleton = try SkeletonComponent(parent: root, definition: makeArmRig(), skin: noSkin, defaultTextureID: 0)
         skeleton.update(dt: 0)
         let animated = (0..<3).map { skeleton.worldTransform(ofBone: $0) }
 
@@ -165,7 +169,7 @@ final class TwoBoneIKTests: XCTestCase {
 
     func testHalfWeightTurnsTheUpperBoneHalfway() throws {
         let root = GameObj()
-        let skeleton = try SkeletonComponent(parent: root, definition: makeArmRig(), defaultTextureID: 0)
+        let skeleton = try SkeletonComponent(parent: root, definition: makeArmRig(), skin: noSkin, defaultTextureID: 0)
         skeleton.update(dt: 0)
         let animated = skeleton.worldTransform(ofBone: 1).rotation
         skeleton.ikConstraints = [try IKConstraint(upper: 1, lower: 2, in: skeleton.definition,
@@ -183,7 +187,7 @@ final class TwoBoneIKTests: XCTestCase {
     func testIKLeavesTheAnimatorsPoseAsTheClipsMadeIt() throws {
         let rig = makeArmRig()
         let root = GameObj()     // the component holds its parent unowned
-        let skeleton = try SkeletonComponent(parent: root, definition: rig, defaultTextureID: 0)
+        let skeleton = try SkeletonComponent(parent: root, definition: rig, skin: noSkin, defaultTextureID: 0)
         skeleton.ikConstraints = [try IKConstraint(upper: 1, lower: 2, in: rig, target: Vec2(1, 3))]
 
         skeleton.update(dt: 0.1)

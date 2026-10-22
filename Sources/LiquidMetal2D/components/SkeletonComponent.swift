@@ -11,10 +11,10 @@ import Foundation
 ///
 /// The object this is attached to is the skeleton's root: its `position`,
 /// `rotation`, `zOrder` and `isActive` place the whole figure. It is never
-/// drawn itself. Each ``Attachment`` in the rig becomes one ordinary
-/// ``GameObj`` in ``parts``, carrying an ``AlphaBlendComponent``; every
-/// ``update(dt:)`` writes those parts' position, rotation, scale and zOrder.
-/// Submit the parts with the rest of the scene:
+/// drawn itself. Each ``Slot`` in the rig becomes one ordinary ``GameObj``
+/// in ``parts``, carrying an ``AlphaBlendComponent`` that shows what the
+/// ``skin`` puts there; every ``update(dt:)`` writes those parts' position,
+/// rotation, scale and zOrder. Submit the parts with the rest of the scene:
 ///
 /// ```swift
 /// skeleton.update(dt: dt)
@@ -27,8 +27,10 @@ public final class SkeletonComponent: Component {
     public unowned let parent: GameObj
     public let definition: SkeletonDefinition
     public let animator: Animator
-    /// One drawn object per attachment, in the rig's attachment order.
+    /// One drawn object per slot, in the rig's slot order.
     public let parts: [GameObj]
+    /// The art the parts show. Change it with ``use(skin:)``.
+    public private(set) var skin: Skin
 
     /// Uniform size multiplier for the whole figure.
     public var scale: Float = 1
@@ -44,51 +46,77 @@ public final class SkeletonComponent: Component {
     /// size changes are invisible; keep a character's parts within ±0.05 of its root.
     public static let zStep: Float = 0.001
 
+    private let defaultTextureID: Int
+    private let textureIDs: [String: Int]
+    /// Each part's blend component, so the per-frame code never searches a component bag.
+    private let blends: [AlphaBlendComponent]
+
     private var boneWorld: [RigidTransform2D]
     /// The animated pose with IK applied. Only used while there are constraints.
     private var ikPose: Pose
-    /// One flag per attachment. Hiding a part only stops it drawing; the bones keep animating.
+    /// One flag per slot. Hiding a part only stops it drawing; the bones keep animating.
     private var visible: [Bool]
 
+    // What the skin says about each slot, copied out so a frame reads plain arrays.
+    private var partInSkin: [Bool]
+    private var partSize: [Vec2]
+    private var partOffset: [Vec2]
+    private var partRotation: [Float]
+    /// Texture id and region per slot and variant, `slot * variantStride + variant`.
+    private var variantTextureIDs: [Int]
+    private var variantRegions: [Vec4]
+    private let variantStride: Int
+
     /// - Parameters:
-    ///   - defaultTextureID: Used for attachments with no `textureName` —
+    ///   - skin: The art for the rig's slots; a slot it leaves out is not drawn.
+    ///   - defaultTextureID: Used for images with no `textureName` —
     ///     normally `renderer.defaultTextureId`, the 1×1 white texture.
-    ///   - textureIDs: Texture ID for each `textureName` the rig uses.
+    ///   - textureIDs: Texture ID for each `textureName` any skin this
+    ///     component will wear uses.
     ///   - layerCount: Animator layers; 2 covers a base clip plus one override.
-    /// - Throws: ``SkeletonError`` if the rig is invalid or names a texture
-    ///   missing from `textureIDs`.
+    /// - Throws: ``SkeletonError`` if the rig is invalid, the skin doesn't fit
+    ///   it, or the skin names a texture missing from `textureIDs`.
     public init(
         parent: GameObj,
         definition: SkeletonDefinition,
+        skin: Skin,
         defaultTextureID: Int,
         textureIDs: [String: Int] = [:],
         layerCount: Int = 2
     ) throws {
         try definition.validate()
 
+        let slotCount = definition.slots.count
         self.parent = parent
         self.definition = definition
         self.animator = Animator(definition: definition, layerCount: layerCount)
+        self.skin = skin
+        self.defaultTextureID = defaultTextureID
+        self.textureIDs = textureIDs
         self.boneWorld = Array(repeating: .identity, count: definition.bones.count)
         self.ikPose = Pose(restOf: definition)
-        self.visible = Array(repeating: true, count: definition.attachments.count)
+        self.visible = Array(repeating: true, count: slotCount)
+        self.partInSkin = Array(repeating: false, count: slotCount)
+        self.partSize = Array(repeating: Vec2(), count: slotCount)
+        self.partOffset = Array(repeating: Vec2(), count: slotCount)
+        self.partRotation = Array(repeating: 0, count: slotCount)
+        self.variantStride = max(definition.maxVariantCount, 1)
+        self.variantTextureIDs = Array(repeating: defaultTextureID, count: slotCount * variantStride)
+        self.variantRegions = Array(repeating: Vec4(1, 1, 0, 0), count: slotCount * variantStride)
 
-        self.parts = try definition.attachments.map { attachment in
-            let textureID: Int
-            if let name = attachment.textureName {
-                guard let id = textureIDs[name] else { throw SkeletonError.unknownTexture(name) }
-                textureID = id
-            } else {
-                textureID = defaultTextureID
-            }
-
+        var parts: [GameObj] = []
+        var blends: [AlphaBlendComponent] = []
+        for _ in definition.slots {
             let part = GameObj()
-            part.add(AlphaBlendComponent(
-                parent: part, textureID: textureID,
-                tintColor: attachment.tint, texTrans: attachment.region))
-            return part
+            let blend = AlphaBlendComponent(parent: part, textureID: defaultTextureID)
+            part.add(blend)
+            parts.append(part)
+            blends.append(blend)
         }
+        self.parts = parts
+        self.blends = blends
 
+        try use(skin: skin)
         placeParts()
     }
 
@@ -109,26 +137,84 @@ public final class SkeletonComponent: Component {
             rotation: boneWorld[index].rotation))
     }
 
+    // MARK: - Skins
+
+    /// Dresses the figure in another skin at once: every part takes the new
+    /// skin's image, size, offset, angle and tint; a slot the skin leaves out
+    /// stops drawing. Allocates nothing, so a game can switch every frame.
+    /// - Throws: ``SkeletonError`` if the skin doesn't fit the rig or names a
+    ///   texture missing from the `textureIDs` given at init. Nothing changes then.
+    public func use(skin newSkin: Skin) throws {
+        try newSkin.validate(for: definition)
+        for part in newSkin.parts.values {
+            for image in part.images.values {
+                if let name = image.textureName, textureIDs[name] == nil {
+                    throw SkeletonError.unknownTexture(name)
+                }
+            }
+        }
+
+        for (index, slot) in definition.slots.enumerated() {
+            guard let part = newSkin.parts[slot.name] else {
+                partInSkin[index] = false
+                continue
+            }
+            partInSkin[index] = true
+            partSize[index] = part.size
+            partOffset[index] = part.offset
+            partRotation[index] = part.rotation
+            blends[index].tintColor = part.tint
+
+            guard let fallback = part.images[Slot.defaultVariant] else {
+                preconditionFailure("Skin \(newSkin.name) has no default image for \(slot.name); validate(for:) passed it")
+            }
+            for (variant, variantName) in slot.variants.enumerated() {
+                let image = part.images[variantName] ?? fallback
+                let table = index * variantStride + variant
+                variantTextureIDs[table] = textureID(for: image)
+                variantRegions[table] = image.region
+            }
+            blends[index].textureID = variantTextureIDs[index * variantStride]
+            blends[index].texTrans = variantRegions[index * variantStride]
+        }
+        skin = newSkin
+        layOutParts()
+    }
+
+    /// The id for an image's texture: the default texture when it names none.
+    /// Only called after ``use(skin:)`` has checked every name, so a miss is a programmer error.
+    private func textureID(for image: SkinImage) -> Int {
+        guard let name = image.textureName else { return defaultTextureID }
+        guard let id = textureIDs[name] else {
+            preconditionFailure("Texture \(name) was checked a moment ago and is now missing from textureIDs")
+        }
+        return id
+    }
+
     // MARK: - Visibility
 
     /// Shows or hides one part — a sword that has been thrown, a sheathed weapon.
     /// Takes effect at once. The part still follows its bone while hidden.
-    public func setVisible(_ isVisible: Bool, attachment index: Int) {
+    public func setVisible(_ isVisible: Bool, slot index: Int) {
         precondition(visible.indices.contains(index),
-                     "Rig has \(visible.count) attachments; there is no attachment \(index)")
+                     "Rig has \(visible.count) slots; there is no slot \(index)")
         visible[index] = isVisible
-        parts[index].isActive = parent.isActive && isVisible
+        parts[index].isActive = isDrawn(index)
     }
 
-    /// Shows or hides one part by attachment name.
-    public func setVisible(_ isVisible: Bool, attachment name: String) throws {
-        setVisible(isVisible, attachment: try definition.attachmentIndex(named: name))
+    /// Shows or hides one part by slot name.
+    public func setVisible(_ isVisible: Bool, slot name: String) throws {
+        setVisible(isVisible, slot: try definition.slotIndex(named: name))
     }
 
-    public func isVisible(attachment index: Int) -> Bool {
+    public func isVisible(slot index: Int) -> Bool {
         precondition(visible.indices.contains(index),
-                     "Rig has \(visible.count) attachments; there is no attachment \(index)")
+                     "Rig has \(visible.count) slots; there is no slot \(index)")
         return visible[index]
+    }
+
+    private func isDrawn(_ index: Int) -> Bool {
+        parent.isActive && visible[index] && partInSkin[index]
     }
 
     // MARK: - Placement
@@ -153,20 +239,21 @@ public final class SkeletonComponent: Component {
         layOutParts()
     }
 
-    /// Every part at its bone's place in `boneWorld`.
+    /// Every part at its bone's place in `boneWorld`, sized and offset as the skin says.
     private func layOutParts() {
-        for (index, attachment) in definition.attachments.enumerated() {
+        for (index, slot) in definition.slots.enumerated() {
             let part = parts[index]
-            let bone = boneWorld[attachment.bone]
-            let centre = (bone.position + attachment.offset.rotated(by: bone.rotation)) * scale
+            let bone = boneWorld[slot.bone]
+            let size = partSize[index]
+            let centre = (bone.position + partOffset[index].rotated(by: bone.rotation)) * scale
             let placed = placeInWorld(RigidTransform2D(
-                position: centre, rotation: bone.rotation + attachment.rotation))
+                position: centre, rotation: bone.rotation + partRotation[index]))
 
             part.transform = Transform2D(
                 placed,
-                scale: Vec2(attachment.size.x, flipX ? -attachment.size.y : attachment.size.y) * scale,
-                zOrder: parent.zOrder + Float(attachment.drawOrder) * Self.zStep)
-            part.isActive = parent.isActive && visible[index]
+                scale: Vec2(size.x, flipX ? -size.y : size.y) * scale,
+                zOrder: parent.zOrder + Float(slot.drawOrder) * Self.zStep)
+            part.isActive = isDrawn(index)
         }
     }
 

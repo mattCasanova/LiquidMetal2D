@@ -10,7 +10,7 @@ private func makeRig() -> SkeletonDefinition {
             Bone(name: "hand", parent: 0, length: 1,
                  rest: RigidTransform2D(position: Vec2(2, 0), rotation: 0)),
         ],
-        attachments: [])
+        slots: [])
 }
 
 /// A clip that turns `arm` from 0 to 1 radian over one second.

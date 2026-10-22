@@ -8,12 +8,12 @@
 import Foundation
 import LiquidMetal2D
 
-/// A white-box stick figure rig and its clips.
+/// A white-box stick figure rig, its skin and its clips.
 ///
-/// The demo loads them from files, as a game would: `Animations/stickfigure.rig.json`
-/// and one `Animations/<name>.clip.json` per clip. The builders below made those files
-/// (with `AnimationFiles.data(for:)`) and stay as their reference: a Debug build
-/// checks the two still match, so change them together.
+/// The demo loads them from files, as a game would: `Animations/stickfigure.rig.json`,
+/// `Animations/stickfigure.skin.json` and one `Animations/<name>.clip.json` per clip.
+/// The builders below made those files (with `AnimationFiles.data(for:)`) and stay as
+/// their reference: a Debug build checks the two still match, so change them together.
 ///
 /// Facing +x. Units are world units at `SkeletonComponent.scale == 1`:
 /// 8.4 tall, feet `feetBelowHips` below the hips. Far-side limbs are tinted darker
@@ -28,9 +28,11 @@ enum StickFigure {
     /// Name of the texture the discs draw with; the scene maps it to a loaded texture ID.
     static let discTexture = "disc"
 
-    /// The bone the sword hangs off, and the sword's attachment name, for throwing it.
+    /// The bone the sword hangs off, and the sword's slot name, for throwing it.
     static let swordHandBone = 10
-    static let swordAttachment = "sword"
+    static let swordSlot = "sword"
+    /// The one skin the figure has.
+    static let skinName = "default"
     /// Where the sword's centre sits along the forearm, before scale.
     static let swordOffset = Vec2(1.5 + 1.1, 0)
     static let swordSize = Vec2(2.6, 0.18)
@@ -55,27 +57,52 @@ enum StickFigure {
         ("lowerArmNear", 9, 1.5, Vec2(1.6, 0), 0),
     ]
 
-    static func makeDefinition() -> SkeletonDefinition {
+    /// The rig: bones and one slot per part, in draw order.
+    static func makeRig() -> SkeletonDefinition {
         let rigBones = bones.map {
             Bone(name: $0.name, parent: $0.parent, length: $0.length,
                  rest: RigidTransform2D(position: $0.at, rotation: $0.degrees * degree))
         }
+        return SkeletonDefinition(bones: rigBones, slots: parts.enumerated().map { index, part in
+            Slot(name: part.name, bone: part.bone, drawOrder: index)
+        })
+    }
 
-        var attachments: [Attachment] = []
+    /// The skin: a box or a disc for every slot.
+    static func makeSkin() -> Skin {
+        var skinParts: [String: SkinPart] = [:]
+        for part in parts {
+            skinParts[part.name] = SkinPart(
+                size: part.size, offset: part.offset, tint: part.tint,
+                textureName: part.isDisc ? discTexture : nil)
+        }
+        return Skin(name: skinName, parts: skinParts)
+    }
+
+    private struct Part {
+        var name: String
+        var bone: Int
+        var size: Vec2
+        var offset: Vec2
+        var tint: Vec4
+        var isDisc: Bool
+    }
+
+    /// Every drawn part in draw order: far limbs, the body, near limbs, the sword.
+    private static let parts: [Part] = {
+        var parts: [Part] = []
 
         /// A box along the bone, as long as the bone.
         func box(_ bone: Int, tint: Vec4) {
             let length = bones[bone].length
-            attachments.append(Attachment(
-                name: bones[bone].name, bone: bone, size: Vec2(length, limbThickness),
-                offset: Vec2(length / 2, 0), tint: tint, drawOrder: attachments.count))
+            parts.append(Part(name: bones[bone].name, bone: bone, size: Vec2(length, limbThickness),
+                              offset: Vec2(length / 2, 0), tint: tint, isDisc: false))
         }
 
         /// A disc `along` units from the bone's origin, as wide as a limb box.
         func cap(_ name: String, _ bone: Int, along: Float, tint: Vec4) {
-            attachments.append(Attachment(
-                name: name, bone: bone, size: Vec2(limbThickness, limbThickness),
-                offset: Vec2(along, 0), textureName: discTexture, tint: tint, drawOrder: attachments.count))
+            parts.append(Part(name: name, bone: bone, size: Vec2(limbThickness, limbThickness),
+                              offset: Vec2(along, 0), tint: tint, isDisc: true))
         }
 
         /// Two boxes with discs at the root joint, the middle joint and the tip.
@@ -96,19 +123,16 @@ enum StickFigure {
         box(1, tint: near)
         cap("hipJoint", 0, along: 0, tint: near)
         let headSize = bones[2].length
-        attachments.append(Attachment(
-            name: bones[2].name, bone: 2, size: Vec2(headSize, headSize),
-            offset: Vec2(headSize / 2, 0), textureName: discTexture, tint: near, drawOrder: attachments.count))
+        parts.append(Part(name: bones[2].name, bone: 2, size: Vec2(headSize, headSize),
+                          offset: Vec2(headSize / 2, 0), tint: near, isDisc: true))
 
         limb((root: "hipNear", middle: "kneeNear", tip: "footNear"), upper: 7, lower: 8, tint: near)
         limb((root: "shoulderNear", middle: "elbowNear", tip: "handNear"), upper: 9, lower: 10, tint: near)
 
-        attachments.append(Attachment(
-            name: swordAttachment, bone: swordHandBone, size: swordSize, offset: swordOffset,
-            tint: TokyoNight.cyan, drawOrder: attachments.count))
-
-        return SkeletonDefinition(bones: rigBones, attachments: attachments)
-    }
+        parts.append(Part(name: swordSlot, bone: swordHandBone, size: swordSize, offset: swordOffset,
+                          tint: TokyoNight.cyan, isDisc: false))
+        return parts
+    }()
 
     // MARK: - Clips
 
@@ -128,10 +152,11 @@ enum StickFigure {
         case missingFile(String)
     }
 
-    /// Reads the rig and clips from the app bundle and resolves the clips against the rig.
+    /// Reads the rig, its skin and the clips from the app bundle and resolves the clips
+    /// against the rig.
     /// - Throws: ``LoadError/missingFile(_:)`` for a file not in the bundle; the engine's
     ///   decoding and ``SkeletonError`` errors for a bad one.
-    static func load(from bundle: Bundle = .main) throws -> (rig: SkeletonDefinition, clips: Clips) {
+    static func load(from bundle: Bundle = .main) throws -> (rig: SkeletonDefinition, skin: Skin, clips: Clips) {
         func url(_ name: String) throws -> URL {
             guard let url = bundle.url(forResource: name, withExtension: "json", subdirectory: "Animations") else {
                 throw LoadError.missingFile("Animations/\(name).json")
@@ -140,14 +165,17 @@ enum StickFigure {
         }
 
         let rig = try AnimationFiles.loadRig(at: url("stickfigure.rig"))
+        let skin = try AnimationFiles.loadSkin(at: url("stickfigure.skin"))
+        try skin.validate(for: rig)
         let files = try ["idle", "walk", "jump", "slash", "throw"].map {
             try AnimationFiles.loadClip(at: url("\($0).clip"))
         }
-        assert(rig == makeDefinition(), "Animations/stickfigure.rig.json no longer matches makeDefinition()")
+        assert(rig == makeRig(), "Animations/stickfigure.rig.json no longer matches makeRig()")
+        assert(skin == makeSkin(), "Animations/stickfigure.skin.json no longer matches makeSkin()")
         assert(files == [idle(), walk(), jump(), slash(), throwSword()],
                "An Animations/*.clip.json file no longer matches its builder")
 
-        return (rig, Clips(
+        return (rig, skin, Clips(
             idle: try files[0].resolved(for: rig),
             walk: try files[1].resolved(for: rig),
             jump: try files[2].resolved(for: rig),

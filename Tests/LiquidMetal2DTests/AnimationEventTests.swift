@@ -7,7 +7,7 @@ private func makeRig() -> SkeletonDefinition {
             Bone(name: "hips", parent: nil, length: 1, rest: .identity),
             Bone(name: "arms", parent: 0, length: 1, rest: .identity),
         ],
-        attachments: [])
+        slots: [])
 }
 
 final class AnimationEventTests: XCTestCase {

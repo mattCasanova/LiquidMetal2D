@@ -11,7 +11,7 @@ private func makeTwoBoneChain(upperRotation: Float = 0, lowerRotation: Float = 0
             Bone(name: "lower", parent: 0, length: 1,
                  rest: RigidTransform2D(position: Vec2(2, 0), rotation: lowerRotation)),
         ],
-        attachments: [])
+        slots: [])
 }
 
 /// World-space tip of bone `index` after solving `definition` at rest.
@@ -87,7 +87,7 @@ final class SkeletonTests: XCTestCase {
     }
 
     func testEmptyRigIsRejected() {
-        XCTAssertThrowsError(try SkeletonDefinition(bones: [], attachments: []).validate()) {
+        XCTAssertThrowsError(try SkeletonDefinition(bones: [], slots: []).validate()) {
             XCTAssertEqual($0 as? SkeletonError, .noBones)
         }
     }
@@ -98,7 +98,7 @@ final class SkeletonTests: XCTestCase {
                 Bone(name: "lower", parent: 1, length: 1, rest: .identity),
                 Bone(name: "upper", parent: nil, length: 2, rest: .identity),
             ],
-            attachments: [])
+            slots: [])
 
         XCTAssertThrowsError(try rig.validate()) {
             XCTAssertEqual($0 as? SkeletonError, .parentNotBeforeChild(bone: "lower"))
@@ -107,7 +107,7 @@ final class SkeletonTests: XCTestCase {
 
     func testBoneThatIsItsOwnParentIsRejected() {
         let rig = SkeletonDefinition(
-            bones: [Bone(name: "loop", parent: 0, length: 1, rest: .identity)], attachments: [])
+            bones: [Bone(name: "loop", parent: 0, length: 1, rest: .identity)], slots: [])
 
         XCTAssertThrowsError(try rig.validate()) {
             XCTAssertEqual($0 as? SkeletonError, .parentNotBeforeChild(bone: "loop"))
@@ -120,19 +120,19 @@ final class SkeletonTests: XCTestCase {
                 Bone(name: "arm", parent: nil, length: 1, rest: .identity),
                 Bone(name: "arm", parent: 0, length: 1, rest: .identity),
             ],
-            attachments: [])
+            slots: [])
 
         XCTAssertThrowsError(try rig.validate()) {
             XCTAssertEqual($0 as? SkeletonError, .duplicateBoneName("arm"))
         }
     }
 
-    func testAttachmentOnMissingBoneIsRejected() {
+    func testSlotOnMissingBoneIsRejected() {
         var rig = makeTwoBoneChain()
-        rig.attachments = [Attachment(name: "hat", bone: 99, size: Vec2(1, 1), offset: Vec2())]
+        rig.slots = [Slot(name: "hat", bone: 99)]
 
         XCTAssertThrowsError(try rig.validate()) {
-            XCTAssertEqual($0 as? SkeletonError, .attachmentBoneOutOfRange(attachment: "hat"))
+            XCTAssertEqual($0 as? SkeletonError, .slotBoneOutOfRange(slot: "hat"))
         }
     }
 

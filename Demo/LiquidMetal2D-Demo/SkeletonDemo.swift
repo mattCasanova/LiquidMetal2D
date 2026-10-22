@@ -19,7 +19,7 @@ import LiquidMetal2D
 ///   so the legs keep walking underneath.
 /// - **Animation events:** every event a clip passes ("step", "jump", "land", "swing",
 ///   "throw") shows on screen as it fires.
-/// - **Attachment visibility:** the "throw" event hides the sword in the hand and spawns
+/// - **Slot visibility:** the "throw" event hides the sword in the hand and spawns
 ///   a flying one at the hand's exact position; walking over it shows the hand sword again.
 /// - **`flipX`:** walking left mirrors the whole figure.
 /// - **Two-bone IK:** with Reach on, the near hand follows the touch point and the
@@ -156,7 +156,7 @@ class SkeletonDemo: LiquidMetal2D.Scene {
 
     private func startThrow() {
         // Nothing to throw while the sword is out.
-        guard skeleton.isVisible(attachment: swordIndex) else { return }
+        guard skeleton.isVisible(slot: swordIndex) else { return }
         skeleton.animator.play(clips.throwSword, layer: 1, crossfade: 0.05, fadeOutWhenFinished: 0.15)
     }
 
@@ -202,7 +202,7 @@ class SkeletonDemo: LiquidMetal2D.Scene {
         let forearm = skeleton.worldTransform(ofBone: StickFigure.swordHandBone)
         let facing: Float = skeleton.flipX ? -1 : 1
 
-        skeleton.setVisible(false, attachment: swordIndex)
+        skeleton.setVisible(false, slot: swordIndex)
         flyingSword.launch(
             at: forearm.apply(to: StickFigure.swordOffset * figureScale),
             rotation: forearm.rotation,
@@ -218,7 +218,7 @@ class SkeletonDemo: LiquidMetal2D.Scene {
         if flyingSword.isStuck, !isJumping,
            abs(flyingSword.object.position.x - root.position.x) < reach {
             flyingSword.pickUp()
-            skeleton.setVisible(true, attachment: swordIndex)
+            skeleton.setVisible(true, slot: swordIndex)
         }
     }
 
@@ -229,12 +229,12 @@ class SkeletonDemo: LiquidMetal2D.Scene {
         root.position.set(0, groundY + StickFigure.feetBelowHips * figureScale)
 
         do {
-            let (rig, loadedClips) = try StickFigure.load()
+            let (rig, skin, loadedClips) = try StickFigure.load()
             skeleton = try SkeletonComponent(
-                parent: root, definition: rig, defaultTextureID: renderer.defaultTextureId,
+                parent: root, definition: rig, skin: skin, defaultTextureID: renderer.defaultTextureId,
                 textureIDs: [StickFigure.discTexture: GameTextures.disc])
             clips = loadedClips
-            swordIndex = try rig.attachmentIndex(named: StickFigure.swordAttachment)
+            swordIndex = try rig.slotIndex(named: StickFigure.swordSlot)
             // Elbow bends down and back, as an arm reaching forward does.
             reach = try IKConstraint(upper: "upperArmNear", lower: "lowerArmNear", in: rig, bendPositive: false)
         } catch {

@@ -201,9 +201,9 @@ class LightingDemo: LiquidMetal2D.Scene {
         root = GameObj()
         root.position.set(-walkRange, floorY + StickFigure.feetBelowHips * figureScale)
         do {
-            let (rig, clips) = try StickFigure.load()
+            let (rig, skin, clips) = try StickFigure.load()
             skeleton = try SkeletonComponent(
-                parent: root, definition: rig, defaultTextureID: renderer.defaultTextureId,
+                parent: root, definition: rig, skin: skin, defaultTextureID: renderer.defaultTextureId,
                 textureIDs: [StickFigure.discTexture: GameTextures.disc])
             skeleton.animator.play(clips.walk)
         } catch {
