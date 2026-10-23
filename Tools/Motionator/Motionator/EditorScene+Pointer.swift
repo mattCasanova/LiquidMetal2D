@@ -49,7 +49,9 @@ extension EditorScene {
             dragStartPose = pose
             return .poseReach(chain, bendPositive: PoseSampler.bendsPositive(chain: chain, rig: rig, pose: pose))
         }
-        let stack = PoseSampler.bones(near: point, rig: rig, world: world, tolerance: hitTolerance)
+        let stack = PoseSampler.bones(
+            near: point, rig: rig, world: world, tolerance: hitTolerance,
+            pose: editor.session.mode == .animate ? pose : nil)
         guard let top = stack.first else { return .pan }
         let bone = session.selectedBone.flatMap { stack.contains($0) ? $0 : nil } ?? top
         clickStack = (stack, bone)

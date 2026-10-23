@@ -13,7 +13,7 @@ import Observation
 /// What the sidebar and the viewport agree is selected.
 enum EditorSelection: Hashable {
     case bone(Int)
-    case attachment(Int)
+    case slot(Int)
 }
 
 /// What the window shows that isn't saved: the mode, the selection, the
@@ -29,6 +29,8 @@ final class EditorSession {
 
     var mode: Mode = .setup
     var selection: EditorSelection?
+    /// The skin the viewport dresses the rig in; nil is the character's first.
+    var skinName: String?
     /// Camera centre in world units and its distance (the zoom).
     var cameraCentre = Vec2(0, 0)
     var cameraDistance: Float = 24
@@ -68,13 +70,22 @@ final class EditorSession {
         return nil
     }
 
-    var selectedAttachment: Int? {
-        if case .attachment(let index) = selection { return index }
+    var selectedSlot: Int? {
+        if case .slot(let index) = selection { return index }
         return nil
     }
 
     func clip(in character: Character) -> AnimationClip? {
         clipName.flatMap { character.clip(named: $0) } ?? character.clips.first
+    }
+
+    /// The active skin's index: the one named, else the first.
+    func skinIndex(in character: Character) -> Int? {
+        skinName.flatMap { name in character.skins.firstIndex { $0.name == name } } ?? character.skins.indices.first
+    }
+
+    func skin(in character: Character) -> Skin? {
+        skinIndex(in: character).map { character.skins[$0] }
     }
 
     /// After the document was replaced from disk: keeps what still exists
@@ -84,13 +95,13 @@ final class EditorSession {
         case .bone(let index):
             let name = old.rig.bones.indices.contains(index) ? old.rig.bones[index].name : nil
             selection = name.flatMap { name in new.rig.bones.firstIndex { $0.name == name } }.map { .bone($0) }
-        case .attachment(let index):
-            let name = old.rig.attachments.indices.contains(index) ? old.rig.attachments[index].name : nil
-            selection = name.flatMap { name in new.rig.attachments.firstIndex { $0.name == name } }
-                .map { .attachment($0) }
+        case .slot(let index):
+            let name = old.rig.slots.indices.contains(index) ? old.rig.slots[index].name : nil
+            selection = name.flatMap { name in new.rig.slots.firstIndex { $0.name == name } }.map { .slot($0) }
         case nil:
             break
         }
+        if let skinName, new.skin(named: skinName) == nil { self.skinName = nil }
         if let clipName, new.clip(named: clipName) == nil { self.clipName = nil }
         let clip = clip(in: new)
         if let clip { playhead = min(playhead, clip.duration) }

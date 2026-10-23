@@ -308,6 +308,16 @@ public enum RigEditor {
         return (rig, clips, skins)
     }
 
+    /// Sets one slot's draw order as typed; the others keep theirs.
+    public static func settingDrawOrder(
+        _ rig: SkeletonDefinition, _ index: Int, _ drawOrder: Int
+    ) throws -> SkeletonDefinition {
+        try checkSlot(index, in: rig)
+        var rig = rig
+        rig.slots[index].drawOrder = drawOrder
+        return rig
+    }
+
     /// Moves slots within the draw order (a list's move) and renumbers every
     /// `drawOrder` 0… in the new order. Indices are into ``slotsByDrawOrder(_:)``.
     public static func movingSlots(

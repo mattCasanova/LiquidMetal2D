@@ -13,7 +13,7 @@ import Synchronization
 import UniformTypeIdentifiers
 
 nonisolated extension UTType {
-    /// A `.character` folder: the rig, its clips and its images.
+    /// A `.character` folder: the rig, its clips, its skins and its images.
     static let character = UTType(exportedAs: "com.mattcasanova.motionator.character", conformingTo: .package)
 }
 
@@ -41,8 +41,9 @@ final class CharacterDocument: ReferenceFileDocument {
     private let knownFiles = Mutex<[String: Data]>([:])
 
     init() {
-        character = Character(rig: SkeletonDefinition(
-            bones: [Bone(name: "root", parent: nil, length: 1, rest: .identity)], attachments: []))
+        character = Character(
+            rig: SkeletonDefinition(bones: [Bone(name: "root", parent: nil, length: 1, rest: .identity)]),
+            skins: [Skin(name: Slot.defaultVariant, parts: [:])])
     }
 
     convenience init(configuration: ReadConfiguration) throws {

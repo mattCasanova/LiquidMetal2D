@@ -40,6 +40,11 @@ engine repo and builds against the engine in this checkout: no tags, no version 
   - `CharacterDocument` — `ReferenceFileDocument` (the old `ObservableObject`, which the protocol requires; not
     the `@Observable` macro) over a `Character`; reads and writes through `CharacterFiles`; `apply(_:named:undoManager:)`
     is the one way to edit: it keeps the old value for undo and ticks `version` so the viewport rebuilds.
+    `+Skins` holds the edits the sidebar, the inspector and a dropped PNG share, as document methods tests
+    call too: `edit` (one undo step; a refused edit's reason goes to the session), add, duplicate (`name 2`,
+    made active), delete (never the last) and rename a skin, `setImage` (a PNG dropped on a slot: the
+    active skin's `default` image, a part sized from the pixels when the skin lacked one) and `addSlot` (a
+    PNG dropped on the viewport: a new slot named after the image with a part in the active skin)
     `reloadIfChanged(at:undoManager:)` takes a change made to the folder by someone else (the agent, a script):
     it remembers the folder's bytes as last read or handed to the system for a save, so a change on disk that
     matches is its own write and anything else is read again (the undo stack goes, its steps lead to a
@@ -52,20 +57,29 @@ engine repo and builds against the engine in this checkout: no tags, no version 
     tells the AppKit document behind the SwiftUI one (`NSDocumentController.shared.documents`, matched by
     `fileURL`) that the disk is current (`fileModificationDate`, change count cleared), or its next autosave
     would write the old character back. Edits not yet autosaved plus a change on disk ask: Reload or Keep Mine
-  - `EditorSession` — what isn't saved: mode, the selection (`EditorSelection`: a bone or a part), camera,
-    grid, pixels per unit for imports, the last refused edit's reason, the window's undo manager, the watcher
+  - `EditorSession` — what isn't saved: mode, the selection (`EditorSelection`: a bone or a slot), the active
+    skin by name (`skinName`; nil is the first; `skin(in:)` / `skinIndex(in:)`; `reconcile` keeps it while it
+    exists), camera, grid, pixels per unit for imports, the last refused edit's reason, the window's undo
+    manager, the watcher
   - `CharacterEditorView` — the window: bones (indented by depth, context menu to add a child or delete),
-    parts in draw order (drag to reorder) and clips in the sidebar; the viewport in the detail (PNGs dropped on
-    it become parts); the mode picker, Add Bone, Add Part…, Delete, grid, Fit and the inspector toggle in the
-    toolbar. Every edit goes through one `edit(name) { character in … }` helper that calls `RigEditor` and
-    shows a refused edit's reason in the inspector
+    skins (the active one checked; click to switch, a `+` in the header adds an empty one, right-click to
+    duplicate or delete), parts (the slots in draw order, drag to reorder; one the active skin leaves out is
+    dimmed; a PNG dropped on a row becomes that slot's `default` image in the active skin) and clips in the
+    sidebar; the viewport in the detail (PNGs dropped on it become slots with a part in the active skin); the
+    mode picker, Add Bone, Add Part…, Delete, grid, Fit and the inspector toggle in the toolbar. Every edit
+    goes through `CharacterDocument.edit`, which calls `RigEditor` and shows a refused edit's reason in the
+    inspector
   - `InspectorView` — the selected bone's name, parent, length and rest pose (degrees shown, radians stored)
-    or the selected part's name, bone, image, tint, size, offset and angle; in Animate mode the selected keys
-    (time, value, easing, delete), the selected event, and the selected bone's pose at the playhead (editing
-    it keys the bone there); number fields commit on Return or focus loss, one undo step each
+    or the selected slot: its name, bone, draw order and variant list (add, rename, remove; `default` fixed;
+    one a clip keys cannot go), then under "In skin *name*" the active skin's part: an image per variant
+    (`default` is white or an image, another variant may also be "Same as default"), tint, size, offset,
+    angle, Remove from Skin, or "Not in this skin" with Add to Skin; in Setup mode an "Active skin" section
+    (rename, Duplicate, Delete); in Animate mode the selected keys (time, value, easing, delete), the
+    selected event, and the selected bone's pose at the playhead (editing it keys the bone there); number
+    fields commit on Return or focus loss, one undo step each
   - `EditorViewController` / `EditorServices` / `EditorScene` (+`Pointer`, +`Overlay`) — the engine for one
     window, as the demo wires it. The scene draws the rig from a `SkeletonComponent` it rebuilds whenever the
-    rig it shows changes, placing the parts with `place(pose:)` (its animator is never used), a unit grid, and
+    rig or the active skin changes, placing the parts with `place(pose:)` (its animator is never used), a unit grid, and
     an overlay of bone lines and joint dots (the selection in orange, bones pending a key in deeper orange).
     Pan by dragging empty space, zoom by scroll. **Setup mode:** a click on a bone selects it and a drag edits
     its rest pose: plain drag rotates it to point at the pointer, Command-drag moves it, Option-drag sets its
@@ -87,9 +101,9 @@ engine repo and builds against the engine in this checkout: no tags, no version 
     (it makes XCTest's inherited initialisers main-actor bound and the target fails to compile)
 - `Examples/StickFigure.character` — the demo's stick figure packed by `motionator pack` (version 2 rig,
   `skins/default.skin.json`, clips written with `"version": 2`); open it in the app
-- **The app is behind the Kit** (2026-10-23): it still edits `rig.attachments`, which Phase 1 of
-  `~/workspace/LM2D/motionator-skins.md` replaced with slots and skins, so `Motionator.xcodeproj` does not build
-  until that plan's Phase 4 (Setup mode: skins and parts) and Phase 5 (Animate mode: slot rows) land
+- **Animate mode has no slot rows yet** (2026-10-23): a clip's slot keys (variant, visible, draw order) are
+  edited through the Kit or the files; the timeline rows and the inspector's slot keying are Phase 5 of
+  `~/workspace/LM2D/motionator-skins.md`. In Animate mode a click already picks bones by the pose's keyed draw order
 
 ## Build and test
 

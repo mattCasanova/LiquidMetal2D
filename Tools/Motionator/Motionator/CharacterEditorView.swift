@@ -11,8 +11,8 @@ import MotionatorKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The window: bones, parts and clips on the left, the viewport in the
-/// middle, the inspector on the right, the mode and camera in the toolbar.
+/// The window: bones, skins, parts and clips on the left, the viewport in
+/// the middle, the inspector on the right, the mode and camera in the toolbar.
 struct CharacterEditorView: View {
     @ObservedObject var document: CharacterDocument
     /// The folder on disk; nil until an untitled document is first saved.
@@ -105,7 +105,7 @@ struct CharacterEditorView: View {
             Button("Add Bone", systemImage: "plus") { addBone() }
                 .help("Add a child of the selected bone (or a root)")
             Button("Add Part…", systemImage: "photo.badge.plus") { isImportingParts = true }
-                .help("Import PNGs as parts on the selected bone")
+                .help("Import PNGs as new slots on the selected bone, dressed in the active skin")
             Button("Delete", systemImage: "trash") { deleteSelection() }
                 .disabled(session.selection == nil)
         }
@@ -134,15 +134,23 @@ struct CharacterEditorView: View {
                         }
                 }
             }
+            skinsSection
             Section("Parts (back to front)") {
-                ForEach(RigEditor.attachmentsByDrawOrder(document.character.rig), id: \.self) { index in
-                    let attachment = document.character.rig.attachments[index]
-                    Label(attachment.name, systemImage: attachment.textureName == nil ? "square" : "photo")
-                        .tag(EditorSelection.attachment(index))
+                ForEach(RigEditor.slotsByDrawOrder(document.character.rig), id: \.self) { index in
+                    let slot = document.character.rig.slots[index]
+                    let part = activeSkin?.parts[slot.name]
+                    Label(slot.name, systemImage: part == nil ? "square.dashed" : "photo")
+                        .foregroundStyle(part == nil ? Color.secondary : Color.primary)
+                        .help(part == nil ? "Not in the active skin; drop a PNG here to add it" : slot.name)
+                        .tag(EditorSelection.slot(index))
+                        .dropDestination(for: URL.self) { urls, _ in
+                            importImage(from: urls, ontoSlot: index)
+                            return true
+                        }
                 }
                 .onMove { source, destination in
                     edit("Reorder Parts") {
-                        $0.rig = RigEditor.movingAttachments($0.rig, from: source, to: destination)
+                        $0.rig = RigEditor.movingSlots($0.rig, from: source, to: destination)
                     }
                 }
             }
@@ -160,6 +168,44 @@ struct CharacterEditorView: View {
             }
         }
         .onDeleteCommand { deleteSelection() }
+    }
+
+    private var activeSkin: Skin? { session.skin(in: document.character) }
+
+    /// The skins, the active one checked; click to switch, right-click to copy or delete.
+    private var skinsSection: some View {
+        Section {
+            ForEach(Array(document.character.skins.enumerated()), id: \.element.name) { index, skin in
+                let isActive = session.skinIndex(in: document.character) == index
+                HStack {
+                    Label(skin.name, systemImage: isActive ? "checkmark.circle.fill" : "circle")
+                    Spacer()
+                    Text("\(skin.parts.count)").foregroundStyle(.secondary).font(.caption)
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { session.skinName = skin.name }
+                .contextMenu {
+                    Button("Duplicate Skin") {
+                        document.duplicateSkin(index, session: session, undoManager: undoManager)
+                    }
+                    Button("Delete Skin", role: .destructive) {
+                        document.deleteSkin(index, session: session, undoManager: undoManager)
+                    }
+                    .disabled(document.character.skins.count == 1)
+                }
+            }
+        } header: {
+            HStack {
+                Text("Skins")
+                Spacer()
+                Button("Add Skin", systemImage: "plus") {
+                    document.addSkin(session: session, undoManager: undoManager)
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .help("An empty skin; duplicate one instead to start from its parts")
+            }
+        }
     }
 
     private func isCurrent(_ clip: AnimationClip) -> Bool {
@@ -180,16 +226,7 @@ struct CharacterEditorView: View {
 
     /// One undoable change; a refused edit shows its reason in the inspector.
     private func edit(_ name: String, _ change: (inout Character) throws -> Void) {
-        do {
-            try document.apply({ character in
-                var character = character
-                try change(&character)
-                return character
-            }, named: name, undoManager: undoManager)
-            session.problem = nil
-        } catch {
-            session.problem = "\(error)"
-        }
+        document.edit(name, session: session, undoManager: undoManager, change)
     }
 
     private func addBone(under parent: Int? = nil) {
@@ -210,7 +247,8 @@ struct CharacterEditorView: View {
 
     private func deleteBone(_ index: Int) {
         edit("Delete Bone") { character in
-            (character.rig, character.clips) = try RigEditor.removingBone(character.rig, index, in: character.clips)
+            (character.rig, character.clips, character.skins) = try RigEditor.removingBone(
+                character.rig, index, in: character.clips, skins: character.skins)
         }
         session.selection = nil
     }
@@ -218,32 +256,52 @@ struct CharacterEditorView: View {
     private func deleteSelection() {
         switch session.selection {
         case .bone(let index): deleteBone(index)
-        case .attachment(let index):
-            edit("Delete Part") { $0.rig = try RigEditor.removingAttachment($0.rig, index) }
+        case .slot(let index):
+            edit("Delete Part") { character in
+                (character.rig, character.clips, character.skins) = try RigEditor.removingSlot(
+                    character.rig, index, in: character.clips, skins: character.skins)
+            }
             session.selection = nil
         case nil: break
         }
     }
 
-    /// Each PNG becomes an image in the document and a part on the selected bone (or the root).
+    /// The PNG's bytes and pixel size, or nil with the reason in the session.
+    private func readPNG(at url: URL) -> (data: Data, pixelSize: Vec2)? {
+        guard url.pathExtension.lowercased() == "png" else { return nil }
+        let granted = url.startAccessingSecurityScopedResource()
+        defer { if granted { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url), let image = ContactSheet.decode(data) else {
+            session.problem = "\(url.lastPathComponent) is not a PNG the system can decode"
+            return nil
+        }
+        return (data, Vec2(Float(image.width), Float(image.height)))
+    }
+
+    /// Each PNG becomes an image in the document and a new slot on the
+    /// selected bone (or the root) with a part in the active skin.
     private func importParts(from urls: [URL]) {
         let bone = session.selectedBone ?? 0
-        for url in urls where url.pathExtension.lowercased() == "png" {
-            let granted = url.startAccessingSecurityScopedResource()
-            defer { if granted { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url), let image = ContactSheet.decode(data) else {
-                session.problem = "\(url.lastPathComponent) is not a PNG the system can decode"
-                continue
-            }
+        var last: Int?
+        for url in urls {
+            guard let png = readPNG(at: url) else { continue }
             let name = url.deletingPathExtension().lastPathComponent
-            edit("Add Part") { character in
-                character.images[name] = data
-                character.rig = try RigEditor.addingAttachment(
-                    character.rig, image: name, pixelSize: Vec2(Float(image.width), Float(image.height)),
-                    pixelsPerUnit: session.pixelsPerUnit, bone: bone)
+            if let added = document.addSlot(
+                image: png.data, named: name, pixelSize: png.pixelSize, bone: bone,
+                session: session, undoManager: undoManager) {
+                last = added
             }
         }
-        if let last = document.character.rig.attachments.indices.last { session.selection = .attachment(last) }
+        if let last { session.selection = .slot(last) }
+    }
+
+    /// A PNG dropped on a slot row: its `default` image in the active skin.
+    private func importImage(from urls: [URL], ontoSlot slot: Int) {
+        guard let url = urls.first, let png = readPNG(at: url) else { return }
+        let name = url.deletingPathExtension().lastPathComponent
+        document.setImage(
+            png.data, named: name, pixelSize: png.pixelSize, ontoSlot: slot, session: session, undoManager: undoManager)
+        session.selection = .slot(slot)
     }
 
     /// Centres the rest pose and sets the distance from its extent.

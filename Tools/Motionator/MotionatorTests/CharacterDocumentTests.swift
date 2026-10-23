@@ -44,7 +44,7 @@ final class CharacterDocumentTests: XCTestCase {
 
         XCTAssertTrue(wrapper.isDirectory)
         let names = try XCTUnwrap(wrapper.fileWrappers?.keys.sorted())
-        XCTAssertEqual(names, ["character.rig.json", "clips", "images"])
+        XCTAssertEqual(names, ["character.rig.json", "clips", "images", "skins"])
     }
 
     func testAReloadTakesOutsideChangesAndIgnoresTheDocumentsOwnWrites() throws {

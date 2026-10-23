@@ -6,14 +6,13 @@ import MotionatorKit
 @MainActor
 final class EditorSessionTests: XCTestCase {
 
-    private func character(bones: [String], clips: [AnimationClip] = []) -> Character {
-        var rig = SkeletonDefinition(
-            bones: [Bone(name: bones[0], parent: nil, length: 1, rest: .identity)], attachments: [])
+    private func character(bones: [String], clips: [AnimationClip] = [], skins: [String] = ["default"]) -> Character {
+        var rig = SkeletonDefinition(bones: [Bone(name: bones[0], parent: nil, length: 1, rest: .identity)])
         for name in bones.dropFirst() {
             rig = try! RigEditor.addingBone(rig, named: name, parent: 0, length: 1, rest: .identity)  // swiftlint:disable:this force_try line_length
         }
-        rig.attachments = bones.map { Attachment(name: $0 + "Part", bone: 0, size: Vec2(1, 1), offset: Vec2(0, 0)) }
-        return Character(rig: rig, clips: clips)
+        rig.slots = bones.enumerated().map { Slot(name: $1 + "Part", bone: 0, drawOrder: $0) }
+        return Character(rig: rig, clips: clips, skins: skins.map { Skin(name: $0, parts: [:]) })
     }
 
     func testReconcileKeepsTheSelectionByNameWhenTheRigChanges() {
@@ -29,9 +28,9 @@ final class EditorSessionTests: XCTestCase {
         session.reconcile(from: old, to: new)
         XCTAssertNil(session.selection, "the arm is gone")
 
-        session.selection = .attachment(2)
+        session.selection = .slot(2)
         session.reconcile(from: old, to: new)
-        XCTAssertEqual(session.selection, .attachment(1))
+        XCTAssertEqual(session.selection, .slot(1))
 
         session.pendingBones = ["arm", "leg"]
         session.reconcile(from: old, to: new)
@@ -65,5 +64,19 @@ final class EditorSessionTests: XCTestCase {
         session.reconcile(from: old, to: character(bones: ["root", "arm"]))
         XCTAssertNil(session.clipName, "the clip is gone")
         XCTAssertEqual(session.selectedKeys, [])
+    }
+
+    func testReconcileKeepsTheActiveSkinByNameWhileItExists() {
+        let session = EditorSession()
+        let old = character(bones: ["root"], skins: ["default", "red"])
+        XCTAssertEqual(session.skinIndex(in: old), 0, "nil is the first skin")
+        session.skinName = "red"
+        XCTAssertEqual(session.skinIndex(in: old), 1)
+
+        session.reconcile(from: old, to: character(bones: ["root"], skins: ["blue", "red"]))
+        XCTAssertEqual(session.skinName, "red", "still there, though moved")
+
+        session.reconcile(from: old, to: character(bones: ["root"], skins: ["default"]))
+        XCTAssertNil(session.skinName, "gone: back to the first")
     }
 }

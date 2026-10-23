@@ -47,6 +47,7 @@ final class EditorScene: DefaultScene {
     var figure: Figure?
     var ghosts: [Figure] = []
     var builtRig: SkeletonDefinition?
+    var builtSkin: Skin?
     var textureIDs: [String: Int] = [:]
     var gridLines: [GameObj] = []
     var boneLines: [GameObj] = []
@@ -81,7 +82,7 @@ final class EditorScene: DefaultScene {
     override func update(dt: Float) {
         let session = editor.session
         let rig = draftRig ?? editor.document.character.rig
-        rebuildIfNeeded(rig)
+        rebuildIfNeeded(rig, skin: session.skin(in: editor.document.character))
         advancePlayhead(dt)
         if session.wantsKey { writePendingKeys() }
         let pose = currentPose(rig)
@@ -183,35 +184,38 @@ final class EditorScene: DefaultScene {
 
     // MARK: - The figure
 
-    private func rebuildIfNeeded(_ rig: SkeletonDefinition) {
-        guard rig != builtRig else { return }
+    /// The figure shows the rig in the active skin; either changing rebuilds it.
+    private func rebuildIfNeeded(_ rig: SkeletonDefinition, skin: Skin?) {
+        guard let skin, rig != builtRig || skin != builtSkin else { return }
         let character = editor.document.character
         loadTextures(of: character)
         do {
-            figure = try makeFigure(rig)
-            ghosts = [try makeFigure(rig), try makeFigure(rig)]
+            figure = try makeFigure(rig, skin: skin)
+            ghosts = [try makeFigure(rig, skin: skin), try makeFigure(rig, skin: skin)]
             builtRig = rig
+            builtSkin = skin
             resolvedClip = nil
         } catch {
-            // A rig mid-edit may not validate; keep showing the last good one.
+            // A rig or skin mid-edit may not validate; keep showing the last good one.
             #if DEBUG
             print("EditorScene: the rig does not draw yet: \(error)")
             #endif
         }
     }
 
-    private func makeFigure(_ rig: SkeletonDefinition) throws -> Figure {
+    private func makeFigure(_ rig: SkeletonDefinition, skin: Skin) throws -> Figure {
         let root = GameObj()
         let skeleton = try SkeletonComponent(
-            parent: root, definition: rig, defaultTextureID: renderer.defaultTextureId, textureIDs: textureIDs)
+            parent: root, definition: rig, skin: skin, defaultTextureID: renderer.defaultTextureId,
+            textureIDs: textureIDs)
         root.add(skeleton)
         return Figure(root: root, skeleton: skeleton)
     }
 
-    /// Every texture the rig names, loaded once per image; missing images draw white.
+    /// Every texture any skin names, loaded once per image; missing images draw white.
     private func loadTextures(of character: Character) {
         guard let renderer = renderer as? DefaultRenderer else { return }
-        for name in Set(character.rig.attachments.compactMap(\.textureName)) where textureIDs[name] == nil {
+        for name in character.textureNames where textureIDs[name] == nil {
             if let data = character.images[name], let image = ContactSheet.decode(data),
                let id = renderer.addTexture(image) {
                 textureIDs[name] = id
