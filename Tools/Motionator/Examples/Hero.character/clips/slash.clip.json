@@ -9,21 +9,7 @@
   "loops" : false,
   "name" : "slash",
   "slots" : [
-    {
-      "drawOrder" : [
 
-      ],
-      "slot" : "scabbardBlade",
-      "variant" : [
-
-      ],
-      "visible" : [
-        {
-          "time" : 0,
-          "value" : false
-        }
-      ]
-    }
   ],
   "tracks" : [
     {

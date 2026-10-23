@@ -6,21 +6,7 @@
   "loops" : true,
   "name" : "idle",
   "slots" : [
-    {
-      "drawOrder" : [
 
-      ],
-      "slot" : "scabbardBlade",
-      "variant" : [
-
-      ],
-      "visible" : [
-        {
-          "time" : 0,
-          "value" : false
-        }
-      ]
-    }
   ],
   "tracks" : [
     {

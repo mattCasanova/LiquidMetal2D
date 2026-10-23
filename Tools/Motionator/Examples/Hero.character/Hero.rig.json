@@ -1,243 +1,330 @@
 {
-  "bones" : [
+  "bones": [
     {
-      "length" : 0,
-      "name" : "hips",
-      "rest" : {
-        "position" : [
+      "length": 0,
+      "name": "hips",
+      "rest": {
+        "position": [
           0,
           0
         ],
-        "rotation" : 0
+        "rotation": 0
       }
     },
     {
-      "length" : 1.6697,
-      "name" : "spine",
-      "parent" : 0,
-      "rest" : {
-        "position" : [
+      "length": 3,
+      "name": "spine",
+      "parent": 0,
+      "rest": {
+        "position": [
           0,
           0
         ],
-        "rotation" : 1.51087
+        "rotation": 1.3393123
       }
     },
     {
-      "length" : 0.6509,
-      "name" : "head",
-      "parent" : 1,
-      "rest" : {
-        "position" : [
-          1.6697,
+      "length": 1.4,
+      "name": "head",
+      "parent": 1,
+      "rest": {
+        "position": [
+          3,
           0
         ],
-        "rotation" : 0.11117
+        "rotation": -0.10252833
       }
     },
     {
-      "length" : 0.8246,
-      "name" : "upperArmFar",
-      "parent" : 1,
-      "rest" : {
-        "position" : [
-          1.3802,
-          -0.1843
-        ],
-        "rotation" : -2.83669
-      }
-    },
-    {
-      "length" : 0.3902,
-      "name" : "lowerArmFar",
-      "parent" : 3,
-      "rest" : {
-        "position" : [
-          0.8246,
+      "length": 1.6,
+      "name": "upperArmFar",
+      "parent": 1,
+      "rest": {
+        "position": [
+          2.7,
           0
         ],
-        "rotation" : 0.10379
+        "rotation": -2.1835585
       }
     },
     {
-      "length" : 0.7995,
-      "name" : "thighFar",
-      "parent" : 0,
-      "rest" : {
-        "position" : [
-          -0.1,
-          -0.0733
-        ],
-        "rotation" : -2.00087
-      }
-    },
-    {
-      "length" : 0.7753,
-      "name" : "shinFar",
-      "parent" : 5,
-      "rest" : {
-        "position" : [
-          0.7995,
+      "length": 1.5,
+      "name": "lowerArmFar",
+      "parent": 3,
+      "rest": {
+        "position": [
+          1.6,
           0
         ],
-        "rotation" : -0.01434
+        "rotation": 1.4243791
       }
     },
     {
-      "length" : 0.8913,
-      "name" : "thighNear",
-      "parent" : 0,
-      "rest" : {
-        "position" : [
-          0.1,
-          -0.0733
-        ],
-        "rotation" : -1.18751
-      }
-    },
-    {
-      "length" : 0.7157,
-      "name" : "shinNear",
-      "parent" : 7,
-      "rest" : {
-        "position" : [
-          0.8913,
+      "length": 2,
+      "name": "thighFar",
+      "parent": 0,
+      "rest": {
+        "position": [
+          0,
           0
         ],
-        "rotation" : 0.10119
+        "rotation": -1.5129977
       }
     },
     {
-      "length" : 0.9315,
-      "name" : "upperArmNear",
-      "parent" : 1,
-      "rest" : {
-        "position" : [
-          1.3134,
-          0.3727
-        ],
-        "rotation" : 2.94092
-      }
-    },
-    {
-      "length" : 0.4069,
-      "name" : "lowerArmNear",
-      "parent" : 9,
-      "rest" : {
-        "position" : [
-          0.9315,
+      "length": 2,
+      "name": "shinFar",
+      "parent": 5,
+      "rest": {
+        "position": [
+          2,
           0
         ],
-        "rotation" : 0.87133
+        "rotation": -1.0891056
+      }
+    },
+    {
+      "length": 2,
+      "name": "thighNear",
+      "parent": 0,
+      "rest": {
+        "position": [
+          0,
+          0
+        ],
+        "rotation": -0.15074043
+      }
+    },
+    {
+      "length": 2,
+      "name": "shinNear",
+      "parent": 7,
+      "rest": {
+        "position": [
+          2,
+          0
+        ],
+        "rotation": -1.7555482
+      }
+    },
+    {
+      "length": 1.6,
+      "name": "upperArmNear",
+      "parent": 1,
+      "rest": {
+        "position": [
+          2.7,
+          0
+        ],
+        "rotation": -4.4623294
+      }
+    },
+    {
+      "length": 1.5,
+      "name": "lowerArmNear",
+      "parent": 9,
+      "rest": {
+        "position": [
+          1.6,
+          0
+        ],
+        "rotation": -4.6729865
       }
     }
   ],
-  "slots" : [
+  "slots": [
     {
-      "bone" : 0,
-      "drawOrder" : 0,
-      "name" : "scabbardBlade",
-      "variants" : [
+      "bone": 3,
+      "drawOrder": 0,
+      "name": "upperArmFar",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 3,
-      "drawOrder" : 1,
-      "name" : "upperArmFar",
-      "variants" : [
+      "bone": 4,
+      "drawOrder": 1,
+      "name": "lowerArmFar",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 4,
-      "drawOrder" : 2,
-      "name" : "lowerArmFar",
-      "variants" : [
+      "bone": 3,
+      "drawOrder": 2,
+      "name": "shoulderFar",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 5,
-      "drawOrder" : 3,
-      "name" : "thighFar",
-      "variants" : [
+      "bone": 4,
+      "drawOrder": 3,
+      "name": "elbowFar",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 6,
-      "drawOrder" : 4,
-      "name" : "shinFar",
-      "variants" : [
+      "bone": 4,
+      "drawOrder": 4,
+      "name": "handFar",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 1,
-      "drawOrder" : 5,
-      "name" : "torso",
-      "variants" : [
+      "bone": 5,
+      "drawOrder": 5,
+      "name": "thighFar",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 2,
-      "drawOrder" : 6,
-      "name" : "helmet",
-      "variants" : [
+      "bone": 6,
+      "drawOrder": 6,
+      "name": "shinFar",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 2,
-      "drawOrder" : 7,
-      "name" : "visor",
-      "variants" : [
-        "default",
-        "lit"
-      ]
-    },
-    {
-      "bone" : 7,
-      "drawOrder" : 8,
-      "name" : "thighNear",
-      "variants" : [
+      "bone": 5,
+      "drawOrder": 7,
+      "name": "hipFar",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 8,
-      "drawOrder" : 9,
-      "name" : "shinNear",
-      "variants" : [
+      "bone": 6,
+      "drawOrder": 8,
+      "name": "kneeFar",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 9,
-      "drawOrder" : 10,
-      "name" : "upperArmNear",
-      "variants" : [
+      "bone": 6,
+      "drawOrder": 9,
+      "name": "footFar",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 10,
-      "drawOrder" : 11,
-      "name" : "lowerArmNear",
-      "variants" : [
+      "bone": 1,
+      "drawOrder": 10,
+      "name": "spine",
+      "variants": [
         "default"
       ]
     },
     {
-      "bone" : 10,
-      "drawOrder" : 12,
-      "name" : "sword",
-      "variants" : [
+      "bone": 0,
+      "drawOrder": 11,
+      "name": "hipJoint",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 2,
+      "drawOrder": 12,
+      "name": "head",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 7,
+      "drawOrder": 13,
+      "name": "thighNear",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 8,
+      "drawOrder": 14,
+      "name": "shinNear",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 7,
+      "drawOrder": 15,
+      "name": "hipNear",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 8,
+      "drawOrder": 16,
+      "name": "kneeNear",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 8,
+      "drawOrder": 17,
+      "name": "footNear",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 9,
+      "drawOrder": 18,
+      "name": "upperArmNear",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 10,
+      "drawOrder": 20,
+      "name": "lowerArmNear",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 9,
+      "drawOrder": 21,
+      "name": "shoulderNear",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 10,
+      "drawOrder": 22,
+      "name": "elbowNear",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 10,
+      "drawOrder": 23,
+      "name": "handNear",
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "bone": 10,
+      "drawOrder": 19,
+      "name": "sword",
+      "variants": [
         "default"
       ]
     }
   ],
-  "version" : 2
+  "version": 2
 }

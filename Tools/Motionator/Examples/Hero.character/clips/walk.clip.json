@@ -13,21 +13,7 @@
   "loops" : true,
   "name" : "walk",
   "slots" : [
-    {
-      "drawOrder" : [
 
-      ],
-      "slot" : "scabbardBlade",
-      "variant" : [
-
-      ],
-      "visible" : [
-        {
-          "time" : 0,
-          "value" : false
-        }
-      ]
-    }
   ],
   "tracks" : [
     {

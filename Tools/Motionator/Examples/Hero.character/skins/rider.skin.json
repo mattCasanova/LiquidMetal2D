@@ -1,0 +1,247 @@
+{
+  "name": "rider",
+  "parts": {
+    "head": {
+      "images": {
+        "default": {
+          "textureName": "helmet"
+        }
+      },
+      "offset": [
+        0.62,
+        0.0
+      ],
+      "rotation": -1.23678,
+      "size": [
+        1.45,
+        1.6
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "lowerArmFar": {
+      "images": {
+        "default": {
+          "textureName": "rider-far-lowerArm"
+        }
+      },
+      "offset": [
+        0.75,
+        0.0
+      ],
+      "rotation": 0.0,
+      "size": [
+        2.0,
+        0.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "lowerArmNear": {
+      "images": {
+        "default": {
+          "textureName": "rider-lowerArm"
+        }
+      },
+      "offset": [
+        0.75,
+        0.0
+      ],
+      "rotation": 0.0,
+      "size": [
+        2.0,
+        0.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "shinFar": {
+      "images": {
+        "default": {
+          "textureName": "rider-far-shin"
+        }
+      },
+      "offset": [
+        1.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "size": [
+        2.5,
+        0.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "shinNear": {
+      "images": {
+        "default": {
+          "textureName": "rider-shin"
+        }
+      },
+      "offset": [
+        1.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "size": [
+        2.5,
+        0.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "spine": {
+      "images": {
+        "default": {
+          "textureName": "rider-torso"
+        }
+      },
+      "offset": [
+        1.5,
+        0.0
+      ],
+      "rotation": 0.0,
+      "size": [
+        3.5,
+        0.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "sword": {
+      "images": {
+        "default": {
+          "textureName": "katana"
+        }
+      },
+      "offset": [
+        1.5,
+        1.9
+      ],
+      "rotation": -1.5708,
+      "size": [
+        4.4,
+        0.7062
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "thighFar": {
+      "images": {
+        "default": {
+          "textureName": "rider-far-thigh"
+        }
+      },
+      "offset": [
+        1.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "size": [
+        2.5,
+        0.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "thighNear": {
+      "images": {
+        "default": {
+          "textureName": "rider-thigh"
+        }
+      },
+      "offset": [
+        1.0,
+        0.0
+      ],
+      "rotation": 0.0,
+      "size": [
+        2.5,
+        0.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "upperArmFar": {
+      "images": {
+        "default": {
+          "textureName": "rider-far-upperArm"
+        }
+      },
+      "offset": [
+        0.8,
+        0.0
+      ],
+      "rotation": 0.0,
+      "size": [
+        2.1,
+        0.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "upperArmNear": {
+      "images": {
+        "default": {
+          "textureName": "rider-upperArm"
+        }
+      },
+      "offset": [
+        0.8,
+        0.0
+      ],
+      "rotation": 0.0,
+      "size": [
+        2.1,
+        0.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  }
+}
