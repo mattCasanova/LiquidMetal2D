@@ -1,0 +1,243 @@
+{
+  "bones" : [
+    {
+      "length" : 0,
+      "name" : "hips",
+      "rest" : {
+        "position" : [
+          0,
+          0
+        ],
+        "rotation" : 0
+      }
+    },
+    {
+      "length" : 1.6697,
+      "name" : "spine",
+      "parent" : 0,
+      "rest" : {
+        "position" : [
+          0,
+          0
+        ],
+        "rotation" : 1.51087
+      }
+    },
+    {
+      "length" : 0.6509,
+      "name" : "head",
+      "parent" : 1,
+      "rest" : {
+        "position" : [
+          1.6697,
+          0
+        ],
+        "rotation" : 0.11117
+      }
+    },
+    {
+      "length" : 0.8246,
+      "name" : "upperArmFar",
+      "parent" : 1,
+      "rest" : {
+        "position" : [
+          1.3802,
+          -0.1843
+        ],
+        "rotation" : -2.83669
+      }
+    },
+    {
+      "length" : 0.3902,
+      "name" : "lowerArmFar",
+      "parent" : 3,
+      "rest" : {
+        "position" : [
+          0.8246,
+          0
+        ],
+        "rotation" : 0.10379
+      }
+    },
+    {
+      "length" : 0.7995,
+      "name" : "thighFar",
+      "parent" : 0,
+      "rest" : {
+        "position" : [
+          -0.1,
+          -0.0733
+        ],
+        "rotation" : -2.00087
+      }
+    },
+    {
+      "length" : 0.7753,
+      "name" : "shinFar",
+      "parent" : 5,
+      "rest" : {
+        "position" : [
+          0.7995,
+          0
+        ],
+        "rotation" : -0.01434
+      }
+    },
+    {
+      "length" : 0.8913,
+      "name" : "thighNear",
+      "parent" : 0,
+      "rest" : {
+        "position" : [
+          0.1,
+          -0.0733
+        ],
+        "rotation" : -1.18751
+      }
+    },
+    {
+      "length" : 0.7157,
+      "name" : "shinNear",
+      "parent" : 7,
+      "rest" : {
+        "position" : [
+          0.8913,
+          0
+        ],
+        "rotation" : 0.10119
+      }
+    },
+    {
+      "length" : 0.9315,
+      "name" : "upperArmNear",
+      "parent" : 1,
+      "rest" : {
+        "position" : [
+          1.3134,
+          0.3727
+        ],
+        "rotation" : 2.94092
+      }
+    },
+    {
+      "length" : 0.4069,
+      "name" : "lowerArmNear",
+      "parent" : 9,
+      "rest" : {
+        "position" : [
+          0.9315,
+          0
+        ],
+        "rotation" : 0.87133
+      }
+    }
+  ],
+  "slots" : [
+    {
+      "bone" : 0,
+      "drawOrder" : 0,
+      "name" : "scabbardBlade",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 3,
+      "drawOrder" : 1,
+      "name" : "upperArmFar",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 4,
+      "drawOrder" : 2,
+      "name" : "lowerArmFar",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 5,
+      "drawOrder" : 3,
+      "name" : "thighFar",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 6,
+      "drawOrder" : 4,
+      "name" : "shinFar",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 1,
+      "drawOrder" : 5,
+      "name" : "torso",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 2,
+      "drawOrder" : 6,
+      "name" : "helmet",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 2,
+      "drawOrder" : 7,
+      "name" : "visor",
+      "variants" : [
+        "default",
+        "lit"
+      ]
+    },
+    {
+      "bone" : 7,
+      "drawOrder" : 8,
+      "name" : "thighNear",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 8,
+      "drawOrder" : 9,
+      "name" : "shinNear",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 9,
+      "drawOrder" : 10,
+      "name" : "upperArmNear",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 10,
+      "drawOrder" : 11,
+      "name" : "lowerArmNear",
+      "variants" : [
+        "default"
+      ]
+    },
+    {
+      "bone" : 10,
+      "drawOrder" : 12,
+      "name" : "sword",
+      "variants" : [
+        "default"
+      ]
+    }
+  ],
+  "version" : 2
+}

@@ -115,6 +115,12 @@ engine repo and builds against the engine in this checkout: no tags, no version 
     (it makes XCTest's inherited initialisers main-actor bound and the target fails to compile)
 - `Examples/StickFigure.character` — the demo's stick figure packed by `motionator pack` (version 2 rig,
   `skins/default.skin.json`, clips written with `"version": 2`); open it in the app
+- `Examples/Hero.character` — Gangnam Nights' hero (art and the build steps in `~/workspace/LM2D/art/hero/`):
+  the stick figure's rig in the hero's proportions (same bone names and frame conventions, so the demo's
+  `idle`, `walk`, `jump` and `slash` play it unchanged), thirteen slots, `plum` and `ember` skins, and a
+  `draw` clip that hides `scabbardBlade` on the hip and shows `sword` in the hand at 0.3 s while the `visor`
+  slot flashes its `lit` variant: the part-track and variant proofs. `motionator sheet Examples/Hero.character
+  draw --skin ember` shows it
 - In Animate mode a click in the viewport picks bones by the pose's keyed draw order; onion skins and the
   contact sheet show the keyed variants, visibility and draw order because both sample the clip into a pose
 
