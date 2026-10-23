@@ -34,21 +34,44 @@ extension TimelineView {
     /// What a mouse-down on `point` starts.
     private func begin(at point: CGPoint, layout: TimelineLayout) -> TimelineGesture {
         guard let clip else { return .scrub }
-        switch layout.hit(point, rows: rig.bones.count) {
+        let rows = rows
+        switch layout.hit(point, rows: rows.count) {
         case .durationHandle:
             return .duration
         case .labels:
-            if case .bone(let row) = layout.hit(CGPoint(x: TimelineLayout.labelWidth + 1, y: point.y),
-                                                rows: rig.bones.count) {
-                session.selection = .bone(row)
+            if case .row(let row) = layout.hit(CGPoint(x: TimelineLayout.labelWidth + 1, y: point.y),
+                                               rows: rows.count) {
+                clickLabel(of: rows[row], at: point)
             }
             return .boxSelect(from: point)
         case .ruler, .none:
             return .scrub
         case .events:
             return beginOnEvents(at: point, layout: layout, clip: clip)
-        case .bone(let row):
-            return beginOnRow(row, at: point, layout: layout, clip: clip)
+        case .row(let row):
+            switch rows[row] {
+            case .bone(let bone): return beginOnBoneRow(bone, at: point, layout: layout, clip: clip)
+            case .slot(let slot): return beginOnSlotRow(slot, at: point, layout: layout, clip: clip)
+            }
+        }
+    }
+
+    /// A bone's disclosure shows or hides its slots; the rest of a label selects.
+    private func clickLabel(of row: TimelineLayout.Row, at point: CGPoint) {
+        switch row {
+        case .bone(let bone):
+            let name = rig.bones[bone].name
+            if point.x < TimelineLayout.disclosureWidth, rig.slots.contains(where: { $0.bone == bone }) {
+                if session.expandedBones.contains(name) {
+                    session.expandedBones.remove(name)
+                } else {
+                    session.expandedBones.insert(name)
+                }
+            } else {
+                session.selection = .bone(bone)
+            }
+        case .slot(let slot):
+            session.selection = .slot(slot)
         }
     }
 
@@ -65,7 +88,7 @@ extension TimelineView {
 
     /// A diamond under the pointer selects (Shift adds) and starts a move
     /// (Option copies); empty space starts a box selection.
-    private func beginOnRow(
+    private func beginOnBoneRow(
         _ row: Int, at point: CGPoint, layout: TimelineLayout, clip: AnimationClip
     ) -> TimelineGesture {
         let shift = NSEvent.modifierFlags.contains(.shift)
@@ -74,7 +97,7 @@ extension TimelineView {
         let tolerance = Float(6 / layout.trackWidth) * clip.duration
         let under = ClipEditor.keys(in: clip, at: time, tolerance: tolerance).filter { $0.bone == bone }
         guard !under.isEmpty else {
-            if !shift { session.selectedKeys = [] }
+            if !shift { session.clearKeySelection() }
             return .boxSelect(from: point)
         }
         session.selection = .bone(row)
@@ -82,8 +105,34 @@ extension TimelineView {
             session.selectedKeys.formUnion(under)
         } else if !session.selectedKeys.isSuperset(of: under) {
             session.selectedKeys = under
+            session.selectedSlotKeys = []
         }
-        return .moveKeys(keys: session.selectedKeys, copy: NSEvent.modifierFlags.contains(.option))
+        return .moveKeys(keys: session.selectedKeys, slotKeys: session.selectedSlotKeys,
+                         copy: NSEvent.modifierFlags.contains(.option))
+    }
+
+    /// The same for a slot row's squares.
+    private func beginOnSlotRow(
+        _ index: Int, at point: CGPoint, layout: TimelineLayout, clip: AnimationClip
+    ) -> TimelineGesture {
+        let shift = NSEvent.modifierFlags.contains(.shift)
+        let slot = rig.slots[index].name
+        let time = layout.time(for: point.x)
+        let tolerance = Float(6 / layout.trackWidth) * clip.duration
+        let under = ClipEditor.slotKeys(in: clip, at: time, tolerance: tolerance).filter { $0.slot == slot }
+        guard !under.isEmpty else {
+            if !shift { session.clearKeySelection() }
+            return .boxSelect(from: point)
+        }
+        session.selection = .slot(index)
+        if shift {
+            session.selectedSlotKeys.formUnion(under)
+        } else if !session.selectedSlotKeys.isSuperset(of: under) {
+            session.selectedSlotKeys = under
+            session.selectedKeys = []
+        }
+        return .moveKeys(keys: session.selectedKeys, slotKeys: session.selectedSlotKeys,
+                         copy: NSEvent.modifierFlags.contains(.option))
     }
 
     // MARK: - During
@@ -98,17 +147,30 @@ extension TimelineView {
         let xs = min(from.x, point.x)...max(from.x, point.x)
         let ys = min(from.y, point.y)...max(from.y, point.y)
         var found: Set<KeyRef> = []
-        for (index, bone) in rig.bones.enumerated() {
-            let y = layout.rowY(index) + TimelineLayout.rowHeight / 2
-            guard ys.contains(y), let track = clip.tracks.first(where: { $0.bone == bone.name }) else { continue }
-            for key in track.rotation where xs.contains(layout.x(for: key.time)) {
-                found.insert(KeyRef(bone: bone.name, channel: .rotation, time: key.time))
-            }
-            for key in track.position where xs.contains(layout.x(for: key.time)) {
-                found.insert(KeyRef(bone: bone.name, channel: .position, time: key.time))
+        var foundSlots: Set<SlotKeyRef> = []
+        for (position, row) in rows.enumerated() {
+            let y = layout.rowY(position) + TimelineLayout.rowHeight / 2
+            guard ys.contains(y) else { continue }
+            switch row {
+            case .bone(let index):
+                let bone = rig.bones[index].name
+                guard let track = clip.tracks.first(where: { $0.bone == bone }) else { continue }
+                for key in track.rotation where xs.contains(layout.x(for: key.time)) {
+                    found.insert(KeyRef(bone: bone, channel: .rotation, time: key.time))
+                }
+                for key in track.position where xs.contains(layout.x(for: key.time)) {
+                    found.insert(KeyRef(bone: bone, channel: .position, time: key.time))
+                }
+            case .slot(let index):
+                let slot = rig.slots[index].name
+                for ref in ClipEditor.allSlotKeys(in: clip)
+                where ref.slot == slot && xs.contains(layout.x(for: ref.time)) {
+                    foundSlots.insert(ref)
+                }
             }
         }
         session.selectedKeys = found
+        session.selectedSlotKeys = foundSlots
     }
 
     // MARK: - End
@@ -117,15 +179,21 @@ extension TimelineView {
         guard let clip else { return }
         let moved = Float(value.translation.width / layout.trackWidth) * clip.duration
         switch gesture {
-        case .moveKeys(let keys, let copy):
+        case .moveKeys(let keys, let slotKeys, let copy):
             guard abs(value.translation.width) > 3 else { return }
             let delta = ClipEditor.snapped(moved, fps: session.fps)
-            let edited = copy ? ClipEditor.duplicatingKeys(clip, keys, by: delta)
+            var edited = copy ? ClipEditor.duplicatingKeys(clip, keys, by: delta)
                               : ClipEditor.movingKeys(clip, keys, by: delta)
+            edited = copy ? ClipEditor.duplicatingSlotKeys(edited, slotKeys, by: delta)
+                          : ClipEditor.movingSlotKeys(edited, slotKeys, by: delta)
             replace(edited, named: copy ? "Copy Keys" : "Move Keys")
             session.selectedKeys = Set(keys.map {
                 KeyRef(bone: $0.bone, channel: $0.channel,
                        time: GameMath.clamp(value: $0.time + delta, low: 0, high: clip.duration))
+            })
+            session.selectedSlotKeys = Set(slotKeys.map {
+                SlotKeyRef(slot: $0.slot, channel: $0.channel,
+                           time: GameMath.clamp(value: $0.time + delta, low: 0, high: clip.duration))
             })
         case .moveEvent(let index):
             let time = ClipEditor.snapped(layout.time(for: value.location.x), fps: session.fps)
@@ -138,14 +206,22 @@ extension TimelineView {
         }
     }
 
-    /// A row keys its bone from the current pose; the events row adds an event.
+    /// A row keys its bone or slot from the current pose; the events row adds an event.
     func doubleClick(at point: CGPoint, layout: TimelineLayout) {
         guard let clip else { return }
         let time = ClipEditor.snapped(layout.time(for: point.x), fps: session.fps)
-        switch layout.hit(point, rows: rig.bones.count) {
-        case .bone(let row):
-            guard let pose = try? ClipEditor.pose(of: clip, rig: rig, at: session.playhead) else { return }
-            replace(ClipEditor.keyingBone(clip, bone: row, pose: pose, rig: rig, at: time), named: "Key Bone")
+        let rows = rows
+        switch layout.hit(point, rows: rows.count) {
+        case .row(let row):
+            guard var pose = try? ClipEditor.pose(of: clip, rig: rig, at: session.playhead) else { return }
+            switch rows[row] {
+            case .bone(let bone):
+                replace(ClipEditor.keyingBone(clip, bone: bone, pose: pose, rig: rig, at: time), named: "Key Bone")
+            case .slot(let slot):
+                session.applyingPendingSlotValues(to: &pose, rig: rig)
+                replace(ClipEditor.keyingSlot(clip, slot: slot, state: pose.slots[slot], rig: rig, at: time),
+                        named: "Key Part")
+            }
         case .events:
             let added = ClipEditor.addingEvent(clip, named: "event", at: time)
             replace(added, named: "Add Event")

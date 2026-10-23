@@ -67,7 +67,7 @@ struct CharacterEditorView: View {
         }
         .onChange(of: session.mode) { _, mode in
             if mode == .animate, session.clipName == nil { session.clipName = document.character.clips.first?.name }
-            session.selectedKeys = []
+            session.clearKeySelection()
         }
         .onAppear { session.undoManager = undoManager }
         .onChange(of: fileURL, initial: true) { _, url in watch(url) }
@@ -162,7 +162,7 @@ struct CharacterEditorView: View {
                             session.mode = .animate
                             session.clipName = clip.name
                             session.playhead = 0
-                            session.selectedKeys = []
+                            session.clearKeySelection()
                         }
                 }
             }

@@ -22,7 +22,7 @@ public extension ClipEditor {
         case visible(Bool)
         case drawOrder(Int)
 
-        var channel: SlotChannel {
+        public var channel: SlotChannel {
             switch self {
             case .variant: .variant
             case .visible: .visible
@@ -133,6 +133,35 @@ public extension ClipEditor {
         case .variant: return track.variant.first { isSameTime($0.time, ref.time) }.map { .variant($0.value) }
         case .visible: return track.visible.first { isSameTime($0.time, ref.time) }.map { .visible($0.value) }
         case .drawOrder: return track.drawOrder.first { isSameTime($0.time, ref.time) }.map { .drawOrder($0.value) }
+        }
+    }
+
+    /// Keys `slot`'s variant (and its visibility and draw order when they
+    /// are off the rig default or the track already keys them) from `state`
+    /// at `time`: a manual key, the slot's `keyingBone`.
+    static func keyingSlot(
+        _ clip: AnimationClip, slot index: Int, state: SlotState, rig: SkeletonDefinition, at time: Float
+    ) -> AnimationClip {
+        let slot = rig.slots[index]
+        guard slot.variants.indices.contains(state.variant) else { return clip }
+        var clip = settingSlotKey(clip, slot: slot.name, time: time, value: .variant(slot.variants[state.variant]))
+        let track = clip.slots.first { $0.slot == slot.name }
+        if !state.visible || track.map({ !$0.visible.isEmpty }) == true {
+            clip = settingSlotKey(clip, slot: slot.name, time: time, value: .visible(state.visible))
+        }
+        if state.drawOrder != slot.drawOrder || track.map({ !$0.drawOrder.isEmpty }) == true {
+            clip = settingSlotKey(clip, slot: slot.name, time: time, value: .drawOrder(state.drawOrder))
+        }
+        return clip
+    }
+
+    /// Whether the slot's track keys `channel` anywhere.
+    static func keys(_ channel: SlotChannel, of slot: String, in clip: AnimationClip) -> Bool {
+        guard let track = clip.slots.first(where: { $0.slot == slot }) else { return false }
+        switch channel {
+        case .variant: return !track.variant.isEmpty
+        case .visible: return !track.visible.isEmpty
+        case .drawOrder: return !track.drawOrder.isEmpty
         }
     }
 

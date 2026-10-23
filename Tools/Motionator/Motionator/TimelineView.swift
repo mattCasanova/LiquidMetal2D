@@ -19,14 +19,40 @@ nonisolated struct TimelineLayout: Equatable {
     static let rowHeight: CGFloat = 18
     static let rightMargin: CGFloat = 12
 
+    /// A timeline row: a bone, or a slot shown under its bone.
+    enum Row: Equatable {
+        case bone(Int)
+        case slot(Int)
+    }
+
     enum Hit: Equatable {
         case ruler
         case events
-        case bone(Int)
+        case row(Int)
         case durationHandle
         case labels
         case none
     }
+
+    /// The rows top to bottom: every bone, and under each the slots on it
+    /// that the clip keys, that are selected, or that its disclosure shows.
+    static func rows(
+        rig: SkeletonDefinition, clip: AnimationClip?, selectedSlot: Int?, expandedBones: Set<String>
+    ) -> [Row] {
+        var rows: [Row] = []
+        for (bone, definition) in rig.bones.enumerated() {
+            rows.append(.bone(bone))
+            let expanded = expandedBones.contains(definition.name)
+            for (index, slot) in rig.slots.enumerated() where slot.bone == bone {
+                let keyed = clip?.slots.contains { $0.slot == slot.name } ?? false
+                if expanded || keyed || selectedSlot == index { rows.append(.slot(index)) }
+            }
+        }
+        return rows
+    }
+
+    /// Width of the disclosure area at the left of a bone row's label.
+    static let disclosureWidth: CGFloat = 14
 
     var trackWidth: CGFloat { max(1, width - Self.labelWidth - Self.rightMargin) }
 
@@ -50,7 +76,7 @@ nonisolated struct TimelineLayout: Equatable {
         if point.x < Self.labelWidth { return .labels }
         if point.y < Self.rulerHeight + Self.eventsHeight { return .events }
         let row = Int((point.y - Self.rulerHeight - Self.eventsHeight) / Self.rowHeight)
-        return row >= 0 && row < rows ? .bone(row) : .none
+        return row >= 0 && row < rows ? .row(row) : .none
     }
 
     /// Seconds between ruler labels: about one every 60 points.
@@ -61,12 +87,14 @@ nonisolated struct TimelineLayout: Equatable {
     }
 }
 
-/// The clip's keys: a row per bone, a diamond per key time, an events row,
-/// a ruler with the playhead. Click the ruler to scrub, drag a diamond to
-/// move keys (Option copies), drag empty space to box-select, double-click
-/// a row to key that bone at that time, double-click the events row to add
-/// an event, drag the clip's end to change its length. Drawing is in
-/// `TimelineView+Drawing`, the gestures in `TimelineView+Gestures`.
+/// The clip's keys: a row per bone, a diamond per key time, under a bone a
+/// row per slot the clip keys (a square per step key; the bone's disclosure
+/// shows them all), an events row, a ruler with the playhead. Click the
+/// ruler to scrub, drag a diamond to move keys (Option copies), drag empty
+/// space to box-select, double-click a row to key that bone or slot at that
+/// time, double-click the events row to add an event, drag the clip's end
+/// to change its length. Drawing is in `TimelineView+Drawing`, the gestures
+/// in `TimelineView+Gestures`.
 struct TimelineView: View {
     @ObservedObject var document: CharacterDocument
     let session: EditorSession
@@ -76,7 +104,7 @@ struct TimelineView: View {
 
     enum TimelineGesture {
         case scrub
-        case moveKeys(keys: Set<KeyRef>, copy: Bool)
+        case moveKeys(keys: Set<KeyRef>, slotKeys: Set<SlotKeyRef>, copy: Bool)
         case boxSelect(from: CGPoint)
         case moveEvent(Int)
         case duration
@@ -98,6 +126,11 @@ struct TimelineView: View {
 
     var clip: AnimationClip? { session.clip(in: document.character) }
     var rig: SkeletonDefinition { document.character.rig }
+    var rows: [TimelineLayout.Row] {
+        TimelineLayout.rows(
+            rig: rig, clip: clip, selectedSlot: session.selectedSlot, expandedBones: session.expandedBones)
+    }
+    var hasKeySelection: Bool { !session.selectedKeys.isEmpty || !session.selectedSlotKeys.isEmpty }
 
     @ViewBuilder
     private var contextMenu: some View {
@@ -110,14 +143,21 @@ struct TimelineView: View {
             }
         }
         .disabled(session.selectedKeys.isEmpty)
-        Button("Delete Keys") { deleteSelectedKeys() }.disabled(session.selectedKeys.isEmpty)
-        Button("Select All Keys") { if let clip { session.selectedKeys = ClipEditor.allKeys(in: clip) } }
+        Button("Delete Keys") { deleteSelectedKeys() }.disabled(!hasKeySelection)
+        Button("Select All Keys") {
+            if let clip {
+                session.selectedKeys = ClipEditor.allKeys(in: clip)
+                session.selectedSlotKeys = ClipEditor.allSlotKeys(in: clip)
+            }
+        }
     }
 
     func deleteSelectedKeys() {
-        guard let clip, !session.selectedKeys.isEmpty else { return }
-        replace(ClipEditor.removingKeys(clip, session.selectedKeys), named: "Delete Keys")
-        session.selectedKeys = []
+        guard let clip, hasKeySelection else { return }
+        let edited = ClipEditor.removingSlotKeys(
+            ClipEditor.removingKeys(clip, session.selectedKeys), session.selectedSlotKeys)
+        replace(edited, named: "Delete Keys")
+        session.clearKeySelection()
     }
 
     func replace(_ edited: AnimationClip, named name: String) {

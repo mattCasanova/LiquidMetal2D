@@ -122,6 +122,7 @@ final class EditorScene: DefaultScene {
         if let scratch = scratchPose, scratch.local.count == pose.local.count {
             for bone in scratchBones where bone < pose.local.count { pose.local[bone] = scratch.local[bone] }
         }
+        session.applyingPendingSlotValues(to: &pose, rig: rig)
         return pose
     }
 
@@ -156,13 +157,19 @@ final class EditorScene: DefaultScene {
         scratchPose = nil
         scratchBones = []
         if !editor.session.pendingBones.isEmpty { editor.session.pendingBones = [] }
+        if !editor.session.pendingSlotValues.isEmpty { editor.session.pendingSlotValues = [:] }
     }
 
-    /// The Key button: writes the scratch bones' channels at the playhead.
+    /// The Key button: writes the scratch bones' channels and the pending
+    /// slot values at the playhead.
     private func writePendingKeys() {
         let session = editor.session
         session.wantsKey = false
-        guard let scratch = scratchPose, let clip = session.clip(in: editor.document.character) else { return }
+        editor.document.writePendingSlotKeys(session: session, undoManager: session.undoManager)
+        guard let scratch = scratchPose, let clip = session.clip(in: editor.document.character) else {
+            clearScratch()
+            return
+        }
         let rig = editor.document.character.rig
         var keyed = clip
         for bone in scratchBones.sorted() {

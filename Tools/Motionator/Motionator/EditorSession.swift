@@ -56,9 +56,19 @@ final class EditorSession {
     var autoKey = true
     var onionSkins = true
     var selectedKeys: Set<KeyRef> = []
+    var selectedSlotKeys: Set<SlotKeyRef> = []
     var selectedEvent: Int?
     /// Bones edited with auto-key off, shown orange until Key writes them or the playhead moves.
     var pendingBones: Set<String> = []
+    /// Slot channels edited with auto-key off, by slot name; the viewport
+    /// shows them and Key writes them at the playhead.
+    var pendingSlotValues: [String: [ClipEditor.SlotKeyValue]] = [:]
+    /// Bones whose timeline row shows every slot, not only the keyed ones.
+    var expandedBones: Set<String> = []
+    /// The first key on a slot channel of a looping clip also writes the
+    /// value before it at time 0, since a channel is unclaimed before its
+    /// first key every lap.
+    var keysLoopStart = true
     /// Set by the Key button; the viewport writes the pending bones and clears it.
     var wantsKey = false
     /// A picture behind the viewport to pose against.
@@ -77,6 +87,40 @@ final class EditorSession {
 
     func clip(in character: Character) -> AnimationClip? {
         clipName.flatMap { character.clip(named: $0) } ?? character.clips.first
+    }
+
+    var hasPendingKeys: Bool { !pendingBones.isEmpty || !pendingSlotValues.isEmpty }
+
+    func clearKeySelection() {
+        selectedKeys = []
+        selectedSlotKeys = []
+    }
+
+    /// Records a slot edit made with auto-key off, replacing one on the same channel.
+    func addPendingSlotValue(_ value: ClipEditor.SlotKeyValue, slot: String) {
+        var values = pendingSlotValues[slot] ?? []
+        values.removeAll { $0.channel == value.channel }
+        values.append(value)
+        pendingSlotValues[slot] = values
+    }
+
+    /// Lays the pending slot edits over `pose`: what the viewport and the inspector show.
+    func applyingPendingSlotValues(to pose: inout Pose, rig: SkeletonDefinition) {
+        for (name, values) in pendingSlotValues {
+            guard let index = rig.slots.firstIndex(where: { $0.name == name }), index < pose.slots.count else {
+                continue
+            }
+            for value in values {
+                switch value {
+                case .variant(let variant):
+                    if let variantIndex = rig.slots[index].variantIndex(named: variant) {
+                        pose.slots[index].variant = variantIndex
+                    }
+                case .visible(let visible): pose.slots[index].visible = visible
+                case .drawOrder(let order): pose.slots[index].drawOrder = order
+                }
+            }
+        }
     }
 
     /// The active skin's index: the one named, else the first.
@@ -106,7 +150,12 @@ final class EditorSession {
         let clip = clip(in: new)
         if let clip { playhead = min(playhead, clip.duration) }
         selectedKeys = selectedKeys.filter { ref in clip.map { ClipEditor.key(in: $0, ref) != nil } ?? false }
+        selectedSlotKeys = selectedSlotKeys.filter { ref in
+            clip.map { ClipEditor.slotKey(in: $0, ref) != nil } ?? false
+        }
         if let index = selectedEvent, !(clip?.events.indices.contains(index) ?? false) { selectedEvent = nil }
         pendingBones = pendingBones.filter { name in new.rig.bones.contains { $0.name == name } }
+        pendingSlotValues = pendingSlotValues.filter { name, _ in new.rig.slots.contains { $0.name == name } }
+        expandedBones = expandedBones.filter { name in new.rig.bones.contains { $0.name == name } }
     }
 }

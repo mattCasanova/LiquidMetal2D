@@ -273,4 +273,27 @@ final class ClipEditorTests: XCTestCase {
         let untouched = KeyRef(bone: "thighNear", channel: .rotation, time: 0)
         XCTAssertEqual(try XCTUnwrap(ClipEditor.key(in: eased, untouched)).easing, .easeInOutSine, "others keep theirs")
     }
+
+    func testKeyingASlotByHandTakesItsVariantAndTheOtherChannelsWhenOffDefault() throws {
+        let rig = Fixtures.twoBones()
+        let empty = AnimationClip(name: "pose", duration: 1, loops: false, tracks: [])
+
+        let lit = ClipEditor.keyingSlot(empty, slot: 1, state: SlotState(variant: 1, drawOrder: 1), rig: rig, at: 0.25)
+        XCTAssertEqual(lit.slots.map(\.slot), ["lowerPart"])
+        XCTAssertEqual(lit.slots[0].variant.map(\.value), ["lit"])
+        XCTAssertTrue(lit.slots[0].visible.isEmpty, "visible and at its rig order: no other keys")
+        XCTAssertTrue(lit.slots[0].drawOrder.isEmpty)
+        XCTAssertTrue(ClipEditor.keys(.variant, of: "lowerPart", in: lit))
+        XCTAssertFalse(ClipEditor.keys(.visible, of: "lowerPart", in: lit))
+
+        let hidden = ClipEditor.keyingSlot(
+            lit, slot: 1, state: SlotState(variant: 0, visible: false, drawOrder: 5), rig: rig, at: 0.5)
+        XCTAssertEqual(hidden.slots[0].variant.map(\.value), ["lit", "default"])
+        XCTAssertEqual(hidden.slots[0].visible.map(\.value), [false])
+        XCTAssertEqual(hidden.slots[0].drawOrder.map(\.value), [5])
+
+        let shown = ClipEditor.keyingSlot(hidden, slot: 1, state: SlotState(drawOrder: 1), rig: rig, at: 0.75)
+        XCTAssertEqual(shown.slots[0].visible.map(\.value), [false, true], "keyed already: the default is written")
+        XCTAssertEqual(shown.slots[0].drawOrder.map(\.value), [5, 1])
+    }
 }

@@ -24,17 +24,38 @@ extension TimelineView {
     }
 
     private func drawRows(in context: inout GraphicsContext, size: CGSize, layout: TimelineLayout) {
-        for (index, bone) in rig.bones.enumerated() {
-            let y = layout.rowY(index)
-            if index.isMultiple(of: 2) {
+        for (position, row) in rows.enumerated() {
+            let y = layout.rowY(position)
+            let middle = y + TimelineLayout.rowHeight / 2
+            switch row {
+            case .bone(let index):
+                let bone = rig.bones[index]
+                if position.isMultiple(of: 2) {
+                    context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: TimelineLayout.rowHeight)),
+                                 with: .color(Color(white: 0.16)))
+                }
+                let hasSlots = rig.slots.contains { $0.bone == index }
+                if hasSlots {
+                    let expanded = session.expandedBones.contains(bone.name)
+                    context.draw(Text(expanded ? "▾" : "▸").font(.system(size: 10)).foregroundStyle(.secondary),
+                                 at: CGPoint(x: 4, y: middle), anchor: .leading)
+                }
+                let colour: Color = session.selectedBone == index ? .orange
+                    : session.pendingBones.contains(bone.name) ? .orange.opacity(0.8) : .primary
+                context.draw(Text(bone.name).font(.system(size: 11)).foregroundStyle(colour),
+                             at: CGPoint(x: TimelineLayout.disclosureWidth + CGFloat(depth(of: index)) * 10, y: middle),
+                             anchor: .leading)
+            case .slot(let index):
+                let slot = rig.slots[index]
                 context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: TimelineLayout.rowHeight)),
-                             with: .color(Color(white: 0.16)))
+                             with: .color(Color(white: 0.12)))
+                let colour: Color = session.selectedSlot == index ? .orange
+                    : session.pendingSlotValues[slot.name] != nil ? .orange.opacity(0.8) : .secondary
+                context.draw(Text(slot.name).font(.system(size: 10)).foregroundStyle(colour),
+                             at: CGPoint(x: TimelineLayout.disclosureWidth + CGFloat(depth(of: slot.bone) + 1) * 10,
+                                         y: middle),
+                             anchor: .leading)
             }
-            let colour: Color = session.selectedBone == index ? .orange
-                : session.pendingBones.contains(bone.name) ? .orange.opacity(0.8) : .primary
-            context.draw(Text(bone.name).font(.system(size: 11)).foregroundStyle(colour),
-                         at: CGPoint(x: 8 + CGFloat(depth(of: index)) * 10, y: y + TimelineLayout.rowHeight / 2),
-                         anchor: .leading)
         }
     }
 
@@ -87,16 +108,32 @@ extension TimelineView {
         }
     }
 
-    /// One diamond per bone and time; rotation and position keys at the same time share it.
+    /// One diamond per bone and time (rotation and position keys at the same
+    /// time share it); one square per slot and time, since a step key holds.
     private func drawKeys(in context: inout GraphicsContext, layout: TimelineLayout, clip: AnimationClip) {
-        for (index, bone) in rig.bones.enumerated() {
-            guard let track = clip.tracks.first(where: { $0.bone == bone.name }) else { continue }
-            let all = track.rotation.map(\.time) + track.position.map(\.time)
-            let times = Set(all.map { ($0 * 1e4).rounded() / 1e4 })
-            for time in times {
-                let selected = session.selectedKeys.contains { $0.bone == bone.name && abs($0.time - time) < 1e-3 }
-                let centre = CGPoint(x: layout.x(for: time), y: layout.rowY(index) + TimelineLayout.rowHeight / 2)
-                context.fill(diamond(at: centre), with: .color(selected ? .orange : Color(white: 0.85)))
+        for (position, row) in rows.enumerated() {
+            let y = layout.rowY(position) + TimelineLayout.rowHeight / 2
+            switch row {
+            case .bone(let index):
+                let bone = rig.bones[index]
+                guard let track = clip.tracks.first(where: { $0.bone == bone.name }) else { continue }
+                let all = track.rotation.map(\.time) + track.position.map(\.time)
+                for time in Set(all.map { ($0 * 1e4).rounded() / 1e4 }) {
+                    let selected = session.selectedKeys.contains { $0.bone == bone.name && abs($0.time - time) < 1e-3 }
+                    let centre = CGPoint(x: layout.x(for: time), y: y)
+                    context.fill(diamond(at: centre), with: .color(selected ? .orange : Color(white: 0.85)))
+                }
+            case .slot(let index):
+                let slot = rig.slots[index]
+                guard let track = clip.slots.first(where: { $0.slot == slot.name }) else { continue }
+                let all = track.variant.map(\.time) + track.visible.map(\.time) + track.drawOrder.map(\.time)
+                for time in Set(all.map { ($0 * 1e4).rounded() / 1e4 }) {
+                    let selected = session.selectedSlotKeys.contains {
+                        $0.slot == slot.name && abs($0.time - time) < 1e-3
+                    }
+                    let centre = CGPoint(x: layout.x(for: time), y: y)
+                    context.fill(square(at: centre), with: .color(selected ? .orange : Color(white: 0.7)))
+                }
             }
         }
     }
@@ -123,6 +160,10 @@ extension TimelineView {
             path.move(to: CGPoint(x: x, y: top))
             path.addLine(to: CGPoint(x: x, y: bottom))
         }
+    }
+
+    private func square(at centre: CGPoint) -> Path {
+        Path(CGRect(x: centre.x - 4, y: centre.y - 4, width: 8, height: 8))
     }
 
     private func diamond(at centre: CGPoint) -> Path {

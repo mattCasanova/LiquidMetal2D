@@ -44,7 +44,12 @@ engine repo and builds against the engine in this checkout: no tags, no version 
     call too: `edit` (one undo step; a refused edit's reason goes to the session), add, duplicate (`name 2`,
     made active), delete (never the last) and rename a skin, `setImage` (a PNG dropped on a slot: the
     active skin's `default` image, a part sized from the pixels when the skin lacked one) and `addSlot` (a
-    PNG dropped on the viewport: a new slot named after the image with a part in the active skin)
+    PNG dropped on the viewport: a new slot named after the image with a part in the active skin).
+    `+SlotKeys` keys a slot in Animate mode: `slotState` (the clip at the playhead with the pending edits
+    over it), `keySlot` (auto-key on: a step key at the playhead now; off: pending until Key), and
+    `writePendingSlotKeys`. The first key on a channel of a looping clip, placed after time 0, also keys the
+    value the channel showed before it at 0 (`session.keysLoopStart`, a toggle in the inspector), because a
+    channel is unclaimed before its first key every lap
     `reloadIfChanged(at:undoManager:)` takes a change made to the folder by someone else (the agent, a script):
     it remembers the folder's bytes as last read or handed to the system for a save, so a change on disk that
     matches is its own write and anything else is read again (the undo stack goes, its steps lead to a
@@ -60,7 +65,10 @@ engine repo and builds against the engine in this checkout: no tags, no version 
   - `EditorSession` — what isn't saved: mode, the selection (`EditorSelection`: a bone or a slot), the active
     skin by name (`skinName`; nil is the first; `skin(in:)` / `skinIndex(in:)`; `reconcile` keeps it while it
     exists), camera, grid, pixels per unit for imports, the last refused edit's reason, the window's undo
-    manager, the watcher
+    manager, the watcher; in Animate mode the selected bone keys and slot keys (`selectedKeys`,
+    `selectedSlotKeys`; `clearKeySelection`), the pending bones and slot values (`pendingSlotValues` by slot
+    name; `applyingPendingSlotValues(to:rig:)` lays them over a pose for the viewport and the inspector),
+    and the bones whose timeline disclosure is open (`expandedBones`)
   - `CharacterEditorView` — the window: bones (indented by depth, context menu to add a child or delete),
     skins (the active one checked; click to switch, a `+` in the header adds an empty one, right-click to
     duplicate or delete), parts (the slots in draw order, drag to reorder; one the active skin leaves out is
@@ -75,8 +83,11 @@ engine repo and builds against the engine in this checkout: no tags, no version 
     (`default` is white or an image, another variant may also be "Same as default"), tint, size, offset,
     angle, Remove from Skin, or "Not in this skin" with Add to Skin; in Setup mode an "Active skin" section
     (rename, Duplicate, Delete); in Animate mode the selected keys (time, value, easing, delete), the
-    selected event, and the selected bone's pose at the playhead (editing it keys the bone there); number
-    fields commit on Return or focus loss, one undo step each
+    selected slot keys (time, value, delete; no easing), the selected event, the selected bone's pose at
+    the playhead (editing it keys the bone there) or the selected slot's state there (variant picker,
+    Visible, draw order: each change keys the slot with auto-key on or goes pending; the slot's key times
+    listed); number fields commit on Return or focus loss, one undo step each. The slot and skin fields are
+    in `+Slots`
   - `EditorViewController` / `EditorServices` / `EditorScene` (+`Pointer`, +`Overlay`) — the engine for one
     window, as the demo wires it. The scene draws the rig from a `SkeletonComponent` it rebuilds whenever the
     rig or the active skin changes, placing the parts with `place(pose:)` (its animator is never used), a unit grid, and
@@ -93,17 +104,19 @@ engine repo and builds against the engine in this checkout: no tags, no version 
   - `TransportBar` — clip picker (new, delete), start, step, play (Space), end, time, length, loop, snap
     (free, 24, 30, 60 fps), auto-key, Key, onion skins
   - `TimelineView` (+`Drawing`, +`Gestures`; `TimelineLayout` is the pure geometry, tested) — a row per bone,
-    a diamond per key time, an events row, the ruler with the playhead and the clip's end. Click the ruler to
-    scrub, drag diamonds to move keys (Shift adds to the selection, Option copies), drag empty space to
-    box-select, double-click a row to key that bone at that time, double-click the events row to add an event,
-    drag the clip's end for its length, right-click for easing and delete
+    a diamond per key time, and under a bone a row per slot the clip keys or that is selected (a square per
+    step key, since it holds; the disclosure at the left of a bone's label shows every slot on it), an events
+    row, the ruler with the playhead and the clip's end. `TimelineLayout.rows(rig:clip:selectedSlot:expandedBones:)`
+    is the row list; a hit is a row index into it. Click the ruler to scrub, drag diamonds or squares to move
+    keys (Shift adds to the selection, Option copies), drag empty space to box-select, double-click a row to
+    key that bone or slot at that time, double-click the events row to add an event, drag the clip's end for
+    its length, right-click for easing (bone keys only) and delete
   - `MotionatorTests` — XCTest with the app as host; `SWIFT_DEFAULT_ACTOR_ISOLATION` is off for the test target
     (it makes XCTest's inherited initialisers main-actor bound and the target fails to compile)
 - `Examples/StickFigure.character` — the demo's stick figure packed by `motionator pack` (version 2 rig,
   `skins/default.skin.json`, clips written with `"version": 2`); open it in the app
-- **Animate mode has no slot rows yet** (2026-10-23): a clip's slot keys (variant, visible, draw order) are
-  edited through the Kit or the files; the timeline rows and the inspector's slot keying are Phase 5 of
-  `~/workspace/LM2D/motionator-skins.md`. In Animate mode a click already picks bones by the pose's keyed draw order
+- In Animate mode a click in the viewport picks bones by the pose's keyed draw order; onion skins and the
+  contact sheet show the keyed variants, visibility and draw order because both sample the clip into a pose
 
 ## Build and test
 

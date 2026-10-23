@@ -79,4 +79,25 @@ final class EditorSessionTests: XCTestCase {
         session.reconcile(from: old, to: character(bones: ["root"], skins: ["default"]))
         XCTAssertNil(session.skinName, "gone: back to the first")
     }
+
+    func testReconcileKeepsSelectedSlotKeysWhoseSlotAndTimeStillExist() {
+        let session = EditorSession()
+        var blink = AnimationClip(name: "blink", duration: 1, loops: true, tracks: [])
+        blink = ClipEditor.settingSlotKey(blink, slot: "rootPart", time: 0.5, value: .visible(false))
+        blink = ClipEditor.settingSlotKey(blink, slot: "armPart", time: 0.25, value: .visible(false))
+        let old = character(bones: ["root", "arm"], clips: [blink])
+        session.mode = .animate
+        session.clipName = "blink"
+        session.selectedSlotKeys = ClipEditor.allSlotKeys(in: blink)
+        session.pendingSlotValues = ["rootPart": [.visible(true)], "armPart": [.visible(true)]]
+        session.expandedBones = ["root", "arm"]
+
+        let shorter = ClipEditor.settingDuration(blink, to: 0.4, scalingKeys: false)
+        session.reconcile(from: old, to: character(bones: ["root"], clips: [shorter]))
+
+        XCTAssertEqual(session.selectedSlotKeys, [SlotKeyRef(slot: "armPart", channel: .visible, time: 0.25)],
+                       "the root's key is past the new end")
+        XCTAssertEqual(session.pendingSlotValues.keys.sorted(), ["rootPart"], "the arm's slot is gone")
+        XCTAssertEqual(session.expandedBones, ["root"])
+    }
 }

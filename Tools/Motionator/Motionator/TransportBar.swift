@@ -66,8 +66,8 @@ struct TransportBar: View {
                 .help("A pose edit at the playhead writes keys when the drag ends")
             Button("Key", systemImage: "diamond") { session.wantsKey = true }
                 .keyboardShortcut("k", modifiers: [])
-                .disabled(session.pendingBones.isEmpty)
-                .help("Write keys for the bones edited with auto-key off")
+                .disabled(!session.hasPendingKeys)
+                .help("Write keys for the bones and parts edited with auto-key off")
             Toggle("Onion skins", systemImage: "square.3.layers.3d", isOn: Bindable(session).onionSkins)
                 .toggleStyle(.button)
         }
@@ -83,7 +83,7 @@ struct TransportBar: View {
             Picker("Clip", selection: Binding(get: { clip?.name ?? "" }, set: { name in
                 session.clipName = name
                 session.playhead = 0
-                session.selectedKeys = []
+                session.clearKeySelection()
                 session.selectedEvent = nil
             })) {
                 ForEach(document.character.clips, id: \.name) { Text($0.name).tag($0.name) }
@@ -102,7 +102,7 @@ struct TransportBar: View {
                     return character
                 }, named: "Delete Clip", undoManager: undoManager)
                 session.clipName = document.character.clips.first?.name
-                session.selectedKeys = []
+                session.clearKeySelection()
             }
             .disabled(clip == nil)
         }
@@ -125,7 +125,7 @@ struct TransportBar: View {
                     }, named: "Add Clip", undoManager: undoManager)
                     session.clipName = name
                     session.playhead = 0
-                    session.selectedKeys = []
+                    session.clearKeySelection()
                     isNamingClip = false
                 }
                 .keyboardShortcut(.defaultAction)
