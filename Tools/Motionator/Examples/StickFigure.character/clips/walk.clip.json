@@ -12,6 +12,9 @@
   ],
   "loops" : true,
   "name" : "walk",
+  "slots" : [
+
+  ],
   "tracks" : [
     {
       "bone" : "thighNear",
@@ -258,5 +261,6 @@
 
       ]
     }
-  ]
+  ],
+  "version" : 2
 }

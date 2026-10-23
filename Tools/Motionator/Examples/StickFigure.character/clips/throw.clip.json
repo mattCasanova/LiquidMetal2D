@@ -8,6 +8,9 @@
   ],
   "loops" : false,
   "name" : "throw",
+  "slots" : [
+
+  ],
   "tracks" : [
     {
       "bone" : "upperArmNear",
@@ -75,5 +78,6 @@
         }
       ]
     }
-  ]
+  ],
+  "version" : 2
 }

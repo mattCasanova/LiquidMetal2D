@@ -41,6 +41,31 @@ final class ContactSheetTests: XCTestCase {
         }
     }
 
+    func testASkinByNameDrawsThatSkin() throws {
+        try requireMetal()
+        var character = try Fixtures.stickFigure()
+        character.skins = try RigEditor.duplicatingSkin(character.skins, 0, named: "headless")
+        character.skins = try RigEditor.removingPart(in: character.skins, skin: 1, slot: "head")
+        var sheet = ContactSheet()
+        sheet.frames = 1
+        sheet.cellSize = 64
+        sheet.labels = false
+
+        let first = Self.pixels(of: try sheet.render(character, clip: "idle"), cell: 0, size: 64)
+        sheet.skin = "headless"
+        let headless = Self.pixels(of: try sheet.render(character, clip: "idle"), cell: 0, size: 64)
+        sheet.skin = "default"
+        let byName = Self.pixels(of: try sheet.render(character, clip: "idle"), cell: 0, size: 64)
+
+        XCTAssertEqual(first, byName, "nil is the first skin")
+        XCTAssertNotEqual(first, headless, "the skin without a head draws differently")
+        XCTAssertTrue(headless.contains { $0 != headless[0] }, "but still draws the rest")
+        sheet.skin = "nope"
+        XCTAssertThrowsError(try sheet.render(character, clip: "idle")) { error in
+            XCTAssertEqual("\(error)", "no skin named nope")
+        }
+    }
+
     func testSampleTimes() {
         XCTAssertEqual(ContactSheet.sampleTimes(duration: 1, loops: true, frames: 4), [0, 0.25, 0.5, 0.75])
         XCTAssertEqual(ContactSheet.sampleTimes(duration: 1, loops: false, frames: 3), [0, 0.5, 1])

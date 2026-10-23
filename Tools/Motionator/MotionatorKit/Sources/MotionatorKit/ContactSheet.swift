@@ -14,6 +14,8 @@ import Metal
 
 public enum ContactSheetError: Error, CustomStringConvertible {
     case noSuchClip(String)
+    case noSuchSkin(String)
+    case noSkins
     case badImage(String)
     case noRenderPass
     case noTexture
@@ -22,6 +24,8 @@ public enum ContactSheetError: Error, CustomStringConvertible {
     public var description: String {
         switch self {
         case .noSuchClip(let name): "no clip named \(name)"
+        case .noSuchSkin(let name): "no skin named \(name)"
+        case .noSkins: "the character has no skin to draw"
         case .badImage(let name): "image \(name) is not a PNG the system can decode"
         case .noRenderPass: "the renderer could not begin a pass"
         case .noTexture: "Metal could not make the sheet's texture"
@@ -43,6 +47,8 @@ public struct ContactSheet: Sendable {
     public var labels = true
     /// The previous frame at a quarter alpha in each cell.
     public var ghost = false
+    /// The skin to draw; nil is the character's first.
+    public var skin: String?
 
     public static let labelHeight = 18
 
@@ -53,18 +59,20 @@ public struct ContactSheet: Sendable {
     @MainActor
     public func render(_ character: Character, clip clipName: String) throws -> CGImage {
         guard let clip = character.clip(named: clipName) else { throw ContactSheetError.noSuchClip(clipName) }
+        let skin = try Self.skin(of: character, named: self.skin)
         let rig = character.rig
         let resolved = try clip.resolved(for: rig)
-        let renderer = SheetRenderer(parentView: PlatformView(), maxObjects: max(1, rig.attachments.count * 2))
+        let renderer = SheetRenderer(parentView: PlatformView(), maxObjects: max(1, rig.slots.count * 2))
         let core = renderer.renderCore
         core.resize(scale: 1, layerSize: CGSize(width: cellSize, height: cellSize))
         renderer.setClearColor(color: background)
 
-        let textureIDs = try Self.loadTextures(of: character, into: renderer)
+        let textureIDs = try Self.loadTextures(of: character, skin: skin, into: renderer)
         // The roots own nothing the parts need, but the components hold them
         // unowned: keep them alive for the whole render.
-        let (figureRoot, figure) = try Self.makeFigure(rig: rig, renderer: renderer, textureIDs: textureIDs)
-        let shadowPair = ghost ? try Self.makeFigure(rig: rig, renderer: renderer, textureIDs: textureIDs) : nil
+        let (figureRoot, figure) = try Self.makeFigure(rig: rig, skin: skin, renderer: renderer, textureIDs: textureIDs)
+        let shadowPair = ghost
+            ? try Self.makeFigure(rig: rig, skin: skin, renderer: renderer, textureIDs: textureIDs) : nil
         let shadow = shadowPair?.skeleton
         defer { withExtendedLifetime((figureRoot, shadowPair?.root)) {} }
         let times = Self.sampleTimes(duration: clip.duration, loops: clip.loops, frames: frames)
@@ -99,11 +107,23 @@ public struct ContactSheet: Sendable {
         return try compose(cells: cells, times: times)
     }
 
-    /// Every texture the rig names: its image, or the white default when there is none.
+    /// The skin asked for, or the character's first.
+    static func skin(of character: Character, named name: String?) throws -> Skin {
+        if let name {
+            guard let skin = character.skin(named: name) else { throw ContactSheetError.noSuchSkin(name) }
+            return skin
+        }
+        guard let skin = character.skins.first else { throw ContactSheetError.noSkins }
+        return skin
+    }
+
+    /// Every texture the skin names: its image, or the white default when there is none.
     @MainActor
-    private static func loadTextures(of character: Character, into renderer: DefaultRenderer) throws -> [String: Int] {
+    private static func loadTextures(
+        of character: Character, skin: Skin, into renderer: DefaultRenderer
+    ) throws -> [String: Int] {
         var textureIDs: [String: Int] = [:]
-        for name in Set(character.rig.attachments.compactMap(\.textureName)) {
+        for name in Character(rig: character.rig, skins: [skin]).textureNames {
             if let data = character.images[name] {
                 guard let image = decode(data), let id = renderer.addTexture(image) else {
                     throw ContactSheetError.badImage(name)
@@ -162,11 +182,12 @@ public struct ContactSheet: Sendable {
 
     @MainActor
     private static func makeFigure(
-        rig: SkeletonDefinition, renderer: DefaultRenderer, textureIDs: [String: Int]
+        rig: SkeletonDefinition, skin: Skin, renderer: DefaultRenderer, textureIDs: [String: Int]
     ) throws -> (root: GameObj, skeleton: SkeletonComponent) {
         let root = GameObj()
         let skeleton = try SkeletonComponent(
-            parent: root, definition: rig, defaultTextureID: renderer.defaultTextureId, textureIDs: textureIDs)
+            parent: root, definition: rig, skin: skin, defaultTextureID: renderer.defaultTextureId,
+            textureIDs: textureIDs)
         root.add(skeleton)
         return (root, skeleton)
     }

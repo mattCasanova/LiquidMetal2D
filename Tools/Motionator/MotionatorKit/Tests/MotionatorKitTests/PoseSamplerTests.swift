@@ -78,4 +78,42 @@ final class PoseSamplerTests: XCTestCase {
         XCTAssertEqual(direction.cross(wanted), 0, accuracy: 1e-4)
         XCTAssertGreaterThan(simd_dot(direction, wanted), 0)
     }
+
+    func testAClipsPoseCarriesItsSlotStates() throws {
+        let rig = Fixtures.twoBones()
+        let clip = Fixtures.litClip()
+
+        let before = try ClipEditor.pose(of: clip, rig: rig, at: 0.25)
+        XCTAssertEqual(before.slots, [SlotState(drawOrder: 0), SlotState(drawOrder: 1)])
+
+        let after = try ClipEditor.pose(of: clip, rig: rig, at: 0.5)
+        XCTAssertEqual(after.slots[1], SlotState(variant: 1, visible: false, drawOrder: 1))
+        XCTAssertEqual(after.local, before.local, "no bone keys: the bones stay at rest")
+    }
+
+    func testAKeyedDrawOrderDecidesWhichStackedBoneAClickPicks() throws {
+        let rig = try Fixtures.stickFigure().rig
+        var pose = Pose(restOf: rig)
+        let world = PoseSampler.worldTransforms(rig: rig, pose: pose)
+        let shinNear = try rig.boneIndex(named: "shinNear")
+        let shinFar = try rig.boneIndex(named: "shinFar")
+        let joint = PoseSampler.joint(of: shinNear, world: world)
+        let middle = (joint + PoseSampler.tip(of: shinNear, rig: rig, world: world)) / 2
+
+        XCTAssertEqual(PoseSampler.bones(near: middle, rig: rig, world: world, tolerance: 0.2, pose: pose),
+                       [shinNear, shinFar], "at rest the pose agrees with the rig")
+
+        for index in rig.slots.indices where rig.slots[index].bone == shinFar {
+            pose.slots[index].drawOrder = 100
+        }
+        XCTAssertEqual(PoseSampler.bones(near: middle, rig: rig, world: world, tolerance: 0.2, pose: pose),
+                       [shinFar, shinNear], "the far shin keyed on top is what the user sees")
+        XCTAssertEqual(PoseSampler.bones(near: middle, rig: rig, world: world, tolerance: 0.2),
+                       [shinNear, shinFar], "without a pose the rig's order holds")
+
+        for index in rig.slots.indices where rig.slots[index].bone == shinFar {
+            pose.slots[index].visible = false
+        }
+        XCTAssertEqual(PoseSampler.drawRank(of: shinFar, rig: rig, pose: pose), -1, "hidden slots do not count")
+    }
 }

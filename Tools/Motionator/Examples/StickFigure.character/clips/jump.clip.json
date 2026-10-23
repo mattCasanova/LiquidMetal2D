@@ -12,6 +12,9 @@
   ],
   "loops" : false,
   "name" : "jump",
+  "slots" : [
+
+  ],
   "tracks" : [
     {
       "bone" : "thighNear",
@@ -464,5 +467,6 @@
 
       ]
     }
-  ]
+  ],
+  "version" : 2
 }

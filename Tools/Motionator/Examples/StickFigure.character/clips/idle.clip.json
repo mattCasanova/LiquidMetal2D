@@ -5,6 +5,9 @@
   ],
   "loops" : true,
   "name" : "idle",
+  "slots" : [
+
+  ],
   "tracks" : [
     {
       "bone" : "thighNear",
@@ -268,5 +271,6 @@
 
       ]
     }
-  ]
+  ],
+  "version" : 2
 }

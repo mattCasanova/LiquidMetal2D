@@ -8,6 +8,9 @@
   ],
   "loops" : false,
   "name" : "slash",
+  "slots" : [
+
+  ],
   "tracks" : [
     {
       "bone" : "upperArmNear",
@@ -65,5 +68,6 @@
         }
       ]
     }
-  ]
+  ],
+  "version" : 2
 }

@@ -13,13 +13,15 @@ import LiquidMetal2D
 public enum MotionatorCommand {
     public static let usage = """
     usage:
-      motionator sheet <Hero.character | rig.json> [clip] [--frames 8] [--size 256] [--ghost] [--no-labels]
-                       [--out file.png]
+      motionator sheet <Hero.character | rig.json> [clip] [--skin name] [--frames 8] [--size 256] [--ghost]
+                       [--no-labels] [--out file.png]
       motionator info <Hero.character | rig.json>
       motionator validate <Hero.character | rig.json>
       motionator pack <rig.json> <Hero.character>
-    A rig path takes the clips beside it (or in clips/); a clip may be a name or a .clip.json path.
-    pack writes a rig and the clips and images beside it as one .character folder.
+    A rig path takes the clips and skins beside it (or in clips/ and skins/); a clip may be a name or a
+    .clip.json path; the sheet draws the first skin unless --skin names one.
+    pack writes a rig and the clips, skins and images beside it as one .character folder; a version 1 rig
+    (attachments carrying the art) becomes a version 2 rig and a skin named default.
     """
 
     public enum ExitCode {
@@ -66,7 +68,7 @@ public enum MotionatorCommand {
             while index < arguments.count {
                 let argument = arguments[index]
                 switch argument {
-                case "--frames", "--size", "--out":
+                case "--frames", "--size", "--out", "--skin":
                     guard index + 1 < arguments.count else { return (nil, "\(argument) needs a value") }
                     let value = arguments[index + 1]
                     index += 1
@@ -91,6 +93,7 @@ public enum MotionatorCommand {
             case "--size":
                 guard let size = Int(value), size >= 16 else { return "--size needs pixels (16 or more)" }
                 sheet.cellSize = size
+            case "--skin": sheet.skin = value
             default: outPath = value
             }
             return nil
@@ -122,7 +125,8 @@ public enum MotionatorCommand {
         let image = try sheet.render(character, clip: clipName)
         let url = URL(fileURLWithPath: options.outPath ?? "\(clipName).sheet.png")
         try ContactSheet.writePNG(image, to: url)
-        out("wrote \(url.path): \(sheet.frames) frames of \(clipName), \(image.width)×\(image.height)")
+        let skinName = try ContactSheet.skin(of: character, named: sheet.skin).name
+        out("wrote \(url.path): \(sheet.frames) frames of \(clipName) in \(skinName), \(image.width)×\(image.height)")
         return ExitCode.ok
     }
 
@@ -136,16 +140,25 @@ public enum MotionatorCommand {
             out(String(format: "  %2d %@ %@ %.3f (%.3f %.3f %.1f°)", index, bone.name, parent, bone.length,
                        bone.rest.position.x, bone.rest.position.y, bone.rest.rotation * 180 / .pi))
         }
-        out("attachments (\(rig.attachments.count)): name bone size image order")
-        for attachment in rig.attachments.sorted(by: { $0.drawOrder < $1.drawOrder }) {
-            out(String(format: "  %@ %@ %.2f×%.2f %@ %d", attachment.name, rig.bones[attachment.bone].name,
-                       attachment.size.x, attachment.size.y, attachment.textureName ?? "(white)", attachment.drawOrder))
+        out("slots (\(rig.slots.count)): name bone order variants")
+        for slot in rig.slots.sorted(by: { $0.drawOrder < $1.drawOrder }) {
+            out("  \(slot.name) \(rig.bones[slot.bone].name) \(slot.drawOrder) \(slot.variants.joined(separator: ","))")
+        }
+        out("skins (\(character.skins.count)): name parts, then each part's images")
+        for skin in character.skins {
+            out("  \(skin.name) \(skin.parts.count) parts")
+            for (slotName, part) in skin.parts.sorted(by: { $0.key < $1.key }) {
+                let images = part.images.sorted(by: { $0.key < $1.key })
+                    .map { "\($0.key)=\($0.value.textureName ?? "(white)")" }.joined(separator: " ")
+                out(String(format: "    %@ %.2f×%.2f %@", slotName, part.size.x, part.size.y, images))
+            }
         }
         out("clips (\(character.clips.count)): name duration loops keys events")
         for clip in character.clips {
             let events = clip.events.map { "\($0.name)@\($0.time)" }.joined(separator: " ")
+            let slotKeys = ClipEditor.allSlotKeys(in: clip).count
             out("  \(clip.name) \(clip.duration)s \(clip.loops ? "loops" : "once") "
-                + "\(ClipEditor.allKeys(in: clip).count) keys \(events)")
+                + "\(ClipEditor.allKeys(in: clip).count) keys \(slotKeys) slot keys \(events)")
         }
         let missing = character.missingImages
         if !missing.isEmpty { out("missing images: " + missing.joined(separator: ", ")) }
@@ -160,8 +173,8 @@ public enum MotionatorCommand {
             err("missing images: " + missing.joined(separator: ", "))
             return ExitCode.failed
         }
-        out("ok: \(character.rig.bones.count) bones, \(character.rig.attachments.count) parts, "
-            + "\(character.clips.count) clips, \(character.images.count) images")
+        out("ok: \(character.rig.bones.count) bones, \(character.rig.slots.count) slots, "
+            + "\(character.skins.count) skins, \(character.clips.count) clips, \(character.images.count) images")
         return ExitCode.ok
     }
 
@@ -171,7 +184,8 @@ public enum MotionatorCommand {
         let character = try load(arguments[0])
         let url = URL(fileURLWithPath: arguments[1])
         try CharacterFiles.save(character, to: url)
-        out("wrote \(url.path): \(character.clips.count) clips, \(character.images.count) images")
+        out("wrote \(url.path): \(character.clips.count) clips, \(character.skins.count) skins, "
+            + "\(character.images.count) images")
         return ExitCode.ok
     }
 

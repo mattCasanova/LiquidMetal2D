@@ -8,18 +8,30 @@ engine repo and builds against the engine in this checkout: no tags, no version 
 
 - `MotionatorKit/` — a plain SwiftPM package, macOS 26, depending on the engine at `../../..`:
   - `Sources/MotionatorKit` — the document model and the editing operations, pure and testable:
-    `Character` (a rig, its clips, its PNG images) and `CharacterFiles` (the `.character` folder:
-    `Name.rig.json`, `clips/*.clip.json`, `images/*.png`; the engine's own formats through `AnimationFiles`,
-    nothing new on disk); `ClipEditor` (keys, easing, poses, duration, events; each call returns a new clip,
-    so undo is keeping the old value); `RigEditor` (bones, reparenting that keeps the world rest pose,
-    attachments from images; every result validated); `PoseSampler` (world transforms, hit tests, the IK
-    solve and rotate-to-point as plain functions, the same arithmetic as `SkeletonComponent`); `ContactSheet`
-    (N frames of a clip drawn headless by the real renderer into one PNG: how an agent looks at an
-    animation); `MotionatorCommand` (the command line's logic, so tests can run it)
+    `Character` (a rig, its clips, its skins (unique names, at least one; the first is what a sheet draws
+    unless asked) and its PNG images) and `CharacterFiles` (the `.character` folder: `Name.rig.json`,
+    `clips/*.clip.json`, `skins/*.skin.json`, `images/*.png`; the engine's own formats through
+    `AnimationFiles`, nothing new on disk; a version 1 rig, `attachments` carrying the art, reads as a
+    version 2 rig plus a skin named `default` through `AnimationFiles.migrate(rigV1:)`, on both the folder
+    and the rig-path loaders, and the next save writes the new shape); `ClipEditor` (keys, easing, poses,
+    duration, events; `+SlotKeys`: a slot's variant, visible and draw-order step keys, `SlotKeyRef` beside
+    `KeyRef`, no easing on them; `keyTimes`, `settingDuration` and `pastingPose` see both kinds; each call
+    returns a new clip, so undo is keeping the old value); `RigEditor` (bones, reparenting that keeps the
+    world rest pose; slots: add from an image, remove, rename, move to a bone, variants (`default` fixed;
+    one a clip keys cannot go; one a skin has an image for loses it), draw order; skins: add, duplicate,
+    remove (never the last), rename, a part and its images per variant; every result validated, and a
+    removed or renamed bone or slot is followed through every skin and clip); `PoseSampler` (world
+    transforms, hit tests that take the pose's keyed draw order and visibility when given one, the IK solve
+    and rotate-to-point as plain functions, the same arithmetic as `SkeletonComponent`); `ContactSheet`
+    (N frames of a clip in one skin drawn headless by the real renderer into one PNG: how an agent looks
+    at an animation); `MotionatorCommand` (the command line's logic, so tests can run it)
   - `Sources/motionator` — the executable: `swift run motionator sheet <Hero.character | rig.json> [clip]
-    [--frames 8] [--size 256] [--ghost] [--no-labels] [--out file.png]`, `info <path>`, `validate <path>`.
-    A rig path takes the clips beside it (or in `clips/`) and looks for images beside the rig, in `images/`,
-    or one folder up, so the demo's `Animations/` works as is
+    [--skin name] [--frames 8] [--size 256] [--ghost] [--no-labels] [--out file.png]`, `info <path>` (bones,
+    slots with their variants, skins with each part's images, clips with bone and slot key counts),
+    `validate <path>` (a skin missing a `default` image or naming a variant its slot lacks is named),
+    `pack <rig.json> <Hero.character>`. A rig path takes the clips and skins beside it (or in `clips/` and
+    `skins/`) and looks for images beside the rig, in `images/`, or one folder up, so the demo's
+    `Animations/` works as is
   - `Tests/MotionatorKitTests` — `swift test` on the host; the GPU tests skip without a Metal device and
     use the demo's stick figure as the fixture
 - `Motionator.xcodeproj` — the Mac app (SwiftUI, macOS 26, synchronized folders, ad-hoc signed like the demo's
@@ -73,7 +85,11 @@ engine repo and builds against the engine in this checkout: no tags, no version 
     drag the clip's end for its length, right-click for easing and delete
   - `MotionatorTests` — XCTest with the app as host; `SWIFT_DEFAULT_ACTOR_ISOLATION` is off for the test target
     (it makes XCTest's inherited initialisers main-actor bound and the target fails to compile)
-- `Examples/StickFigure.character` — the demo's stick figure packed by `motionator pack`; open it in the app
+- `Examples/StickFigure.character` — the demo's stick figure packed by `motionator pack` (version 2 rig,
+  `skins/default.skin.json`, clips written with `"version": 2`); open it in the app
+- **The app is behind the Kit** (2026-10-23): it still edits `rig.attachments`, which Phase 1 of
+  `~/workspace/LM2D/motionator-skins.md` replaced with slots and skins, so `Motionator.xcodeproj` does not build
+  until that plan's Phase 4 (Setup mode: skins and parts) and Phase 5 (Animate mode: slot rows) land
 
 ## Build and test
 

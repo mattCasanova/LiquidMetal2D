@@ -91,6 +91,93 @@ final class ClipEditorTests: XCTestCase {
         XCTAssertEqual(clip.tracks[0].bone, "lower")
         XCTAssertEqual(clip.tracks[0].rotation.map(\.value), [1.2])
         XCTAssertTrue(clip.tracks[0].position.isEmpty, "the position stayed at rest")
+        XCTAssertTrue(clip.slots.isEmpty, "every slot at its rig default: no slot key")
+    }
+
+    func testPastingAPoseKeysSlotsOffTheDefaultOrAlreadyKeyed() throws {
+        let rig = Fixtures.twoBones()
+        var pose = Pose(restOf: rig)
+        pose.slots[1] = SlotState(variant: 1, visible: false, drawOrder: 1)
+        let empty = AnimationClip(name: "pose", duration: 1, loops: false, tracks: [])
+
+        let clip = ClipEditor.pastingPose(pose, into: empty, rig: rig, at: 0.5)
+
+        XCTAssertEqual(clip.slots.map(\.slot), ["lowerPart"])
+        XCTAssertEqual(clip.slots[0].variant.map(\.value), ["lit"])
+        XCTAssertEqual(clip.slots[0].visible.map(\.value), [false])
+        XCTAssertTrue(clip.slots[0].drawOrder.isEmpty, "the rig's order: no key")
+
+        // Pasting the default state where the clip keys the channel writes the default.
+        let reopened = ClipEditor.pastingPose(Pose(restOf: rig), into: clip, rig: rig, at: 0.75)
+        XCTAssertEqual(reopened.slots[0].variant.map(\.value), ["lit", "default"])
+        XCTAssertEqual(reopened.slots[0].visible.map(\.value), [false, true])
+    }
+
+    // MARK: - Slot keys
+
+    func testSettingASlotKeyKeepsTheKeysSortedAndReplacesAtTheSameTime() throws {
+        let empty = AnimationClip(name: "blink", duration: 1, loops: true, tracks: [])
+        var clip = ClipEditor.settingSlotKey(empty, slot: "lowerPart", time: 0.5, value: .variant("lit"))
+        clip = ClipEditor.settingSlotKey(clip, slot: "lowerPart", time: 0, value: .variant("default"))
+        clip = ClipEditor.settingSlotKey(clip, slot: "lowerPart", time: 0.25, value: .visible(false))
+
+        XCTAssertEqual(clip.slots.count, 1)
+        XCTAssertEqual(clip.slots[0].variant.map(\.time), [0, 0.5], "in time order")
+        XCTAssertEqual(clip.slots[0].variant.map(\.value), ["default", "lit"])
+        XCTAssertEqual(clip.slots[0].visible.map(\.value), [false])
+        XCTAssertTrue(clip.slots[0].drawOrder.isEmpty)
+        XCTAssertEqual(ClipEditor.keyTimes(in: clip), [0, 0.25, 0.5], "slot keys count as key times")
+
+        clip = ClipEditor.settingSlotKey(clip, slot: "lowerPart", time: 0.5 + 5e-5, value: .variant("default"))
+        XCTAssertEqual(clip.slots[0].variant.map(\.value), ["default", "default"], "the same time replaces")
+        XCTAssertEqual(clip.slots[0].variant.count, 2)
+        XCTAssertEqual(ClipEditor.slotKey(in: clip, SlotKeyRef(slot: "lowerPart", channel: .variant, time: 0.5)),
+                       .variant("default"))
+        XCTAssertNil(ClipEditor.slotKey(in: clip, SlotKeyRef(slot: "lowerPart", channel: .drawOrder, time: 0.5)))
+        XCTAssertEqual(ClipEditor.slotKeys(in: clip, at: 0.25),
+                       [SlotKeyRef(slot: "lowerPart", channel: .visible, time: 0.25)])
+        XCTAssertEqual(ClipEditor.allSlotKeys(in: clip).count, 3)
+    }
+
+    func testRemovingSlotKeysDropsOnlyThemAndAnEmptyTrackGoes() throws {
+        let clip = Fixtures.litClip()
+        let half = ClipEditor.removingSlotKeys(clip, [SlotKeyRef(slot: "lowerPart", channel: .variant, time: 0.5)])
+        XCTAssertEqual(half.slots[0].variant.map(\.value), ["default"])
+        XCTAssertEqual(half.slots[0].visible.count, 1, "the other channel kept its key")
+
+        let none = ClipEditor.removingSlotKeys(half, ClipEditor.allSlotKeys(in: half))
+        XCTAssertTrue(none.slots.isEmpty)
+    }
+
+    func testMovingAndDuplicatingSlotKeysShiftClampAndReplace() throws {
+        let clip = Fixtures.litClip()
+        let lit = SlotKeyRef(slot: "lowerPart", channel: .variant, time: 0.5)
+
+        let moved = ClipEditor.movingSlotKeys(clip, [lit], by: 0.7)
+        XCTAssertEqual(moved.slots[0].variant.map(\.time), [0, 1], "clamped to the end")
+        XCTAssertEqual(moved.slots[0].variant.map(\.value), ["default", "lit"])
+
+        let onto = ClipEditor.movingSlotKeys(clip, [lit], by: -0.5)
+        XCTAssertEqual(onto.slots[0].variant.map(\.value), ["lit"], "replaced the key it landed on")
+
+        let copied = ClipEditor.duplicatingSlotKeys(clip, [lit], by: 0.25)
+        XCTAssertEqual(copied.slots[0].variant.map(\.time), [0, 0.5, 0.75])
+        XCTAssertEqual(copied.slots[0].variant.map(\.value), ["default", "lit", "lit"])
+    }
+
+    func testSettingDurationScalesOrDropsSlotKeysToo() throws {
+        let clip = Fixtures.litClip()
+        let scaled = ClipEditor.settingDuration(clip, to: 2, scalingKeys: true)
+        XCTAssertEqual(scaled.slots[0].variant.map(\.time), [0, 1])
+        XCTAssertEqual(scaled.slots[0].visible.map(\.time), [1])
+
+        let cut = ClipEditor.settingDuration(clip, to: 0.4, scalingKeys: false)
+        XCTAssertEqual(cut.slots[0].variant.map(\.time), [0])
+        XCTAssertTrue(cut.slots[0].visible.isEmpty)
+        let gone = ClipEditor.settingDuration(
+            ClipEditor.removingSlotKeys(clip, [SlotKeyRef(slot: "lowerPart", channel: .variant, time: 0)]),
+            to: 0.4, scalingKeys: false)
+        XCTAssertTrue(gone.slots.isEmpty, "a track with no keys left goes")
     }
 
     func testSettingDurationScalesOrDrops() throws {

@@ -15,19 +15,6 @@ public enum ClipEditor {
         case rotation, position
     }
 
-    /// A key's value; it says which channel it belongs to.
-    public enum KeyValue: Equatable, Sendable {
-        case rotation(Float)
-        case position(Vec2)
-
-        public var channel: Channel {
-            switch self {
-            case .rotation: .rotation
-            case .position: .position
-            }
-        }
-    }
-
     /// Two keys closer than this in time are the same key.
     public static let timeTolerance: Float = 1e-4
 
@@ -160,11 +147,12 @@ public enum ClipEditor {
         return clip
     }
 
-    /// Every time that has a key, sorted, without repeats.
+    /// Every time that has a key, bone or slot, sorted, without repeats.
     public static func keyTimes(in clip: AnimationClip) -> [Float] {
         var times: [Float] = []
-        for ref in allKeys(in: clip) where !times.contains(where: { isSameTime($0, ref.time) }) {
-            times.append(ref.time)
+        let keyed = allKeys(in: clip).map(\.time) + allSlotKeys(in: clip).map(\.time)
+        for time in keyed where !times.contains(where: { isSameTime($0, time) }) {
+            times.append(time)
         }
         return times.sorted()
     }
@@ -238,7 +226,9 @@ public enum ClipEditor {
     }
 
     /// Keys every channel of `pose` that differs from the rig's rest at
-    /// `time`; channels at rest get no key.
+    /// `time`; channels at rest get no key. A slot channel is keyed when it
+    /// is off the rig default or the clip already keys it (a pasted blink
+    /// keeps its eye open where the clip closes it).
     public static func pastingPose(
         _ pose: Pose, into clip: AnimationClip, rig: SkeletonDefinition, at time: Float
     ) -> AnimationClip {
@@ -250,6 +240,20 @@ public enum ClipEditor {
             }
             if simd_length(local.position - bone.rest.position) > 1e-6 {
                 clip = settingKey(clip, bone: bone.name, time: time, value: .position(local.position))
+            }
+        }
+        for (index, slot) in rig.slots.enumerated() where index < pose.slots.count {
+            let state = pose.slots[index]
+            let track = clip.slots.first { $0.slot == slot.name }
+            if state.variant != 0 || track.map({ !$0.variant.isEmpty }) == true,
+               slot.variants.indices.contains(state.variant) {
+                clip = settingSlotKey(clip, slot: slot.name, time: time, value: .variant(slot.variants[state.variant]))
+            }
+            if !state.visible || track.map({ !$0.visible.isEmpty }) == true {
+                clip = settingSlotKey(clip, slot: slot.name, time: time, value: .visible(state.visible))
+            }
+            if state.drawOrder != slot.drawOrder || track.map({ !$0.drawOrder.isEmpty }) == true {
+                clip = settingSlotKey(clip, slot: slot.name, time: time, value: .drawOrder(state.drawOrder))
             }
         }
         return clip
@@ -273,6 +277,18 @@ public enum ClipEditor {
             }
         }
         clip.tracks.removeAll { $0.rotation.isEmpty && $0.position.isEmpty }
+        for index in clip.slots.indices {
+            if scalingKeys {
+                for key in clip.slots[index].variant.indices { clip.slots[index].variant[key].time *= factor }
+                for key in clip.slots[index].visible.indices { clip.slots[index].visible[key].time *= factor }
+                for key in clip.slots[index].drawOrder.indices { clip.slots[index].drawOrder[key].time *= factor }
+            } else {
+                clip.slots[index].variant.removeAll { $0.time > duration + timeTolerance }
+                clip.slots[index].visible.removeAll { $0.time > duration + timeTolerance }
+                clip.slots[index].drawOrder.removeAll { $0.time > duration + timeTolerance }
+            }
+        }
+        clip.slots.removeAll(where: hasNoKeys)
         if scalingKeys {
             for index in clip.events.indices { clip.events[index].time *= factor }
         } else {

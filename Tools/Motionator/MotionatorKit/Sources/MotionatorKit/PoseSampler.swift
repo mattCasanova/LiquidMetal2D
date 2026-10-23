@@ -37,17 +37,19 @@ public enum PoseSampler {
 
     /// The bone whose segment is nearest `point`, within `tolerance`. Where
     /// two lie on top of each other (the near and far legs at rest), the one
-    /// drawn on top wins: it is the one the user sees.
+    /// drawn on top wins: it is the one the user sees. With `pose` the draw
+    /// order and visibility are the pose's (a clip may key them); without it
+    /// the rig's.
     public static func bone(
-        near point: Vec2, rig: SkeletonDefinition, world: [RigidTransform2D], tolerance: Float
+        near point: Vec2, rig: SkeletonDefinition, world: [RigidTransform2D], tolerance: Float, pose: Pose? = nil
     ) -> Int? {
-        bones(near: point, rig: rig, world: world, tolerance: tolerance).first
+        bones(near: point, rig: rig, world: world, tolerance: tolerance, pose: pose).first
     }
 
     /// Every bone within `tolerance` of `point`, nearest first, the one
     /// drawn on top first among equals: what a click can cycle through.
     public static func bones(
-        near point: Vec2, rig: SkeletonDefinition, world: [RigidTransform2D], tolerance: Float
+        near point: Vec2, rig: SkeletonDefinition, world: [RigidTransform2D], tolerance: Float, pose: Pose? = nil
     ) -> [Int] {
         var hits: [(index: Int, distance: Float)] = []
         for index in rig.bones.indices {
@@ -55,21 +57,22 @@ public enum PoseSampler {
                 point, joint(of: index, world: world), tip(of: index, rig: rig, world: world))
             if distance <= tolerance { hits.append((index, distance)) }
         }
-        hits.sort { isNearer($0.distance, $0.index, than: $1.distance, $1.index, rig: rig) }
+        hits.sort { isNearer($0.distance, $0.index, than: $1.distance, $1.index, rig: rig, pose: pose) }
         return hits.map(\.index)
     }
 
     /// A chain whose tip (a hand, a foot, the top of the head) is within
     /// `tolerance` of `point`: a bone with a parent and no children.
     public static func chainTip(
-        near point: Vec2, rig: SkeletonDefinition, world: [RigidTransform2D], tolerance: Float
+        near point: Vec2, rig: SkeletonDefinition, world: [RigidTransform2D], tolerance: Float, pose: Pose? = nil
     ) -> IKChain? {
         var best: (chain: IKChain, distance: Float)?
         for (index, bone) in rig.bones.enumerated() {
             guard let parent = bone.parent, !rig.bones.contains(where: { $0.parent == index }) else { continue }
             let distance = simd_length(tip(of: index, rig: rig, world: world) - point)
             guard distance <= tolerance else { continue }
-            if let current = best, !isNearer(distance, index, than: current.distance, current.chain.lower, rig: rig) {
+            if let current = best,
+               !isNearer(distance, index, than: current.distance, current.chain.lower, rig: rig, pose: pose) {
                 continue
             }
             best = (IKChain(upper: parent, lower: index), distance)
@@ -79,17 +82,22 @@ public enum PoseSampler {
 
     /// Closer wins; at the same distance the bone whose parts draw later wins.
     private static func isNearer(
-        _ distance: Float, _ bone: Int, than otherDistance: Float, _ other: Int, rig: SkeletonDefinition
+        _ distance: Float, _ bone: Int, than otherDistance: Float, _ other: Int, rig: SkeletonDefinition, pose: Pose?
     ) -> Bool {
         if abs(distance - otherDistance) > 1e-5 { return distance < otherDistance }
-        return drawRank(of: bone, rig: rig) > drawRank(of: other, rig: rig)
+        return drawRank(of: bone, rig: rig, pose: pose) > drawRank(of: other, rig: rig, pose: pose)
     }
 
-    /// The highest draw order of the bone's parts; -1 for a bone with none.
-    static func drawRank(of bone: Int, rig: SkeletonDefinition) -> Int {
+    /// The highest draw order of the bone's slots; -1 for a bone with none.
+    /// With `pose`, a slot's keyed draw order counts and a hidden slot does not.
+    static func drawRank(of bone: Int, rig: SkeletonDefinition, pose: Pose? = nil) -> Int {
         var rank = -1
-        for attachment in rig.attachments where attachment.bone == bone {
-            rank = max(rank, attachment.drawOrder)
+        for (index, slot) in rig.slots.enumerated() where slot.bone == bone {
+            if let pose, index < pose.slots.count {
+                if pose.slots[index].visible { rank = max(rank, pose.slots[index].drawOrder) }
+            } else {
+                rank = max(rank, slot.drawOrder)
+            }
         }
         return rank
     }
