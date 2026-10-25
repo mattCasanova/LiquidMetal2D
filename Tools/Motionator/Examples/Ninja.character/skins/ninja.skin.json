@@ -1,0 +1,315 @@
+{
+  "name": "ninja",
+  "parts": {
+    "head": {
+      "images": {
+        "default": {
+          "textureName": "head"
+        },
+        "down": {
+          "textureName": "head__down"
+        },
+        "v1": {
+          "textureName": "head_v1"
+        },
+        "v2": {
+          "textureName": "head_v2"
+        },
+        "v3": {
+          "textureName": "head_v3"
+        },
+        "v4": {
+          "textureName": "head_v4"
+        },
+        "v5": {
+          "textureName": "head_v5"
+        }
+      },
+      "offset": [
+        0.8155,
+        0.5476
+      ],
+      "rotation": -1.23678,
+      "size": [
+        2.1,
+        2.3
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "hipJoint": {
+      "images": {
+        "default": {
+          "textureName": "pelvis"
+        }
+      },
+      "offset": [
+        0.0,
+        0.175
+      ],
+      "rotation": 0.0,
+      "size": [
+        1.2,
+        1.65
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "lowerArmFar": {
+      "images": {
+        "default": {
+          "textureName": "forearm_L"
+        },
+        "grip": {
+          "textureName": "forearm_L__grip"
+        }
+      },
+      "offset": [
+        0.65,
+        -0.0
+      ],
+      "rotation": 1.5708,
+      "size": [
+        1.0,
+        2.3
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "lowerArmNear": {
+      "images": {
+        "default": {
+          "textureName": "forearm_R"
+        }
+      },
+      "offset": [
+        0.65,
+        -0.0
+      ],
+      "rotation": 1.5708,
+      "size": [
+        1.0,
+        2.3
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "scarf": {
+      "images": {
+        "default": {
+          "textureName": "scarf"
+        }
+      },
+      "offset": [
+        2.25,
+        0.9
+      ],
+      "rotation": -1.5708,
+      "size": [
+        2.0,
+        1.1
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "shinFar": {
+      "images": {
+        "default": {
+          "textureName": "shin_L"
+        }
+      },
+      "offset": [
+        1.05,
+        0.25
+      ],
+      "rotation": 1.5708,
+      "size": [
+        1.5,
+        3.1
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "shinNear": {
+      "images": {
+        "default": {
+          "textureName": "shin_R"
+        }
+      },
+      "offset": [
+        1.05,
+        0.25
+      ],
+      "rotation": 1.5708,
+      "size": [
+        1.5,
+        3.1
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "spine": {
+      "images": {
+        "default": {
+          "textureName": "upper_torso"
+        },
+        "turn": {
+          "textureName": "upper_torso__turn"
+        }
+      },
+      "offset": [
+        1.9,
+        -0.05
+      ],
+      "rotation": -1.5708,
+      "size": [
+        1.7,
+        3.0
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "sword": {
+      "images": {
+        "default": {
+          "textureName": "katana"
+        }
+      },
+      "offset": [
+        1.45,
+        2.375
+      ],
+      "rotation": 3.14159,
+      "size": [
+        1.0,
+        7.35
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "thighFar": {
+      "images": {
+        "default": {
+          "textureName": "thigh_L"
+        }
+      },
+      "offset": [
+        1.0,
+        -0.0
+      ],
+      "rotation": 1.5708,
+      "size": [
+        1.0,
+        3.0
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "thighNear": {
+      "images": {
+        "default": {
+          "textureName": "thigh_R"
+        }
+      },
+      "offset": [
+        1.0,
+        -0.0
+      ],
+      "rotation": 1.5708,
+      "size": [
+        1.0,
+        3.0
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "upperArmFar": {
+      "images": {
+        "default": {
+          "textureName": "upper_arm_L"
+        }
+      },
+      "offset": [
+        0.75,
+        -0.0
+      ],
+      "rotation": 1.5708,
+      "size": [
+        1.0,
+        2.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "upperArmNear": {
+      "images": {
+        "default": {
+          "textureName": "upper_arm_R"
+        }
+      },
+      "offset": [
+        0.75,
+        -0.0
+      ],
+      "rotation": 1.5708,
+      "size": [
+        1.0,
+        2.5
+      ],
+      "tint": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  }
+}

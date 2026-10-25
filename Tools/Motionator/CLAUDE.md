@@ -123,6 +123,14 @@ engine repo and builds against the engine in this checkout: no tags, no version 
   across the near fist in every clip, edge down. `motionator sheet Examples/Hero.character walk --skin rider`
   shows it. The 2026-10-23 painted cutout it replaces (part-track and variant proofs: a `draw` clip and a lit
   visor) is in the branch's history at `42379bc`; the Kit's tests cover those paths
+- `Examples/Ninja.character` — Grok Bot's ninja (2026-10-25; sources and the fitter in
+  `~/workspace/LM2D/art/hero/ninja/` and `tools/buildninja.py`): the stick figure's rig and clips with a
+  `ninja` skin of SVG parts drawn for a rig (pivot at the joint, limbs hanging, caps both ends, a lighter near
+  and darker far set), placed by pivot without stretching, rasterised at 240 px per unit. Slots gained
+  variants the skin fills: `head` has seven helmets (`v1`…`v5`, `down`; the default is Grok's v6), `spine` a
+  twisted `turn` torso, `lowerArmFar` a `grip` fist; a `scarf` slot sits on the spine between torso and head;
+  the glowing katana is held across the near fist. The clips are the stick figure's, so the slash still swings
+  for a stick: the animation work starts here
 - In Animate mode a click in the viewport picks bones by the pose's keyed draw order; onion skins and the
   contact sheet show the keyed variants, visibility and draw order because both sample the clip into a pose
 
