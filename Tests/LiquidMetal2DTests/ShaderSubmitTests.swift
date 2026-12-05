@@ -69,15 +69,15 @@ final class ShaderSubmitTests: XCTestCase {
         let blue = Vec4(0, 0, 1, 1)
         let first = ShaderTestSupport.makeWireframes(count: 3, color: red)
         let second = ShaderTestSupport.makeWireframes(count: 2, color: blue)
-        let projection = try XCTUnwrap(renderCore.device.makeBuffer(length: ProjectionUniform.stride))
+        let projection = matrix_identity_float4x4
 
         try withExtendedLifetime(renderCore) {
             XCTAssertTrue(shader.beginFrame())
             let pass = try ShaderTestSupport.makeRenderPass(renderCore)
-            shader.bind(pass: pass, projectionBuffer: projection)
+            shader.bind(pass: pass, viewProjection: projection)
             shader.submit(objects: first)
             shader.flush(pass: pass)
-            shader.bind(pass: pass, projectionBuffer: projection)
+            shader.bind(pass: pass, viewProjection: projection)
             shader.submit(objects: second)
             shader.flush(pass: pass)
             pass.end()

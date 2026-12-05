@@ -56,15 +56,14 @@ public final class AlphaBlendShader: Shader {
         return true
     }
 
-    public func bind(pass: RenderPass, projectionBuffer: MTLBuffer) {
+    public func bind(pass: RenderPass, viewProjection: Mat4) {
         guard let worldBuffer else { return }
         let encoder = pass.encoder
         encoder.setViewport(renderCore.viewport)
         encoder.setRenderPipelineState(pipelineState)
         encoder.setVertexBuffer(
             vertexBuffer, offset: 0, index: AlphaBlendPipeline.vertexBufferIndex)
-        encoder.setVertexBuffer(
-            projectionBuffer, offset: 0, index: AlphaBlendPipeline.projectionBufferIndex)
+        pass.setViewProjection(viewProjection, index: AlphaBlendPipeline.projectionBufferIndex)
         encoder.setVertexBuffer(
             worldBuffer, offset: 0, index: AlphaBlendPipeline.worldBufferIndex)
         encoder.setFragmentSamplerState(

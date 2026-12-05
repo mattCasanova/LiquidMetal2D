@@ -57,15 +57,14 @@ public final class WireframeShader: Shader {
         return true
     }
 
-    public func bind(pass: RenderPass, projectionBuffer: MTLBuffer) {
+    public func bind(pass: RenderPass, viewProjection: Mat4) {
         guard let worldBuffer else { return }
         let encoder = pass.encoder
         encoder.setViewport(renderCore.viewport)
         encoder.setRenderPipelineState(pipelineState)
         encoder.setVertexBuffer(
             vertexBuffer, offset: 0, index: WireframePipeline.vertexBufferIndex)
-        encoder.setVertexBuffer(
-            projectionBuffer, offset: 0, index: WireframePipeline.projectionBufferIndex)
+        pass.setViewProjection(viewProjection, index: WireframePipeline.projectionBufferIndex)
         encoder.setVertexBuffer(
             worldBuffer, offset: 0, index: WireframePipeline.worldBufferIndex)
     }

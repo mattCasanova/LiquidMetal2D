@@ -32,6 +32,16 @@ open class RenderPass {
         encoder       = safeEncoder
     }
 
+    /// Sends `viewProjection` to the vertex stage as the `ProjectionUniform`
+    /// at buffer `index`. The bytes are copied into the pass, so each bind
+    /// keeps its own matrix: a pass can draw the world in perspective and a
+    /// HUD in orthographic. A shared buffer could not, since the GPU reads it
+    /// after the whole pass is encoded and sees only the last write.
+    public func setViewProjection(_ viewProjection: Mat4, index: Int) {
+        var uniform = ProjectionUniform(transform: viewProjection)
+        encoder.setVertexBytes(&uniform, length: ProjectionUniform.stride, index: index)
+    }
+
     public func end() {
         encoder.endEncoding()
         commandBuffer.present(drawable)

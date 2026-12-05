@@ -5,8 +5,6 @@
 //  Created by Matt Casanova on 4/19/26.
 //
 
-import Metal
-
 /// A shader encapsulates a pipeline state, per-instance uniform layout, and
 /// batching strategy. Each shader owns its own ``BufferProvider`` sized for
 /// its uniform stride, so different shaders can coexist in one pass without
@@ -26,9 +24,12 @@ public protocol Shader: AnyObject {
     /// semaphore timed out; callers should bail on the frame.
     func beginFrame() -> Bool
 
-    /// Bind pipeline state and per-shader resources onto the pass's encoder.
-    /// Called when the shader becomes the active shader on a pass.
-    func bind(pass: RenderPass, projectionBuffer: MTLBuffer)
+    /// Bind pipeline state and per-shader resources onto the pass's encoder,
+    /// and send `viewProjection` with ``RenderPass/setViewProjection(_:index:)``.
+    /// Called when the shader becomes the active shader on a pass, and again
+    /// when the projection changes under it: what was flushed before keeps
+    /// the old matrix, what is submitted after draws through the new one.
+    func bind(pass: RenderPass, viewProjection: Mat4)
 
     /// Walk the object list, filter by this shader's matching component,
     /// build uniforms, and accumulate batches. Each shader implements its

@@ -79,15 +79,14 @@ public final class ParticleShader: Shader {
         return true
     }
 
-    public func bind(pass: RenderPass, projectionBuffer: MTLBuffer) {
+    public func bind(pass: RenderPass, viewProjection: Mat4) {
         guard let worldBuffer else { return }
         let encoder = pass.encoder
         encoder.setViewport(renderCore.viewport)
         encoder.setRenderPipelineState(pipelineState)
         encoder.setVertexBuffer(
             vertexBuffer, offset: 0, index: ParticlePipeline.vertexBufferIndex)
-        encoder.setVertexBuffer(
-            projectionBuffer, offset: 0, index: ParticlePipeline.projectionBufferIndex)
+        pass.setViewProjection(viewProjection, index: ParticlePipeline.projectionBufferIndex)
         encoder.setVertexBuffer(
             worldBuffer, offset: 0, index: ParticlePipeline.worldBufferIndex)
         encoder.setFragmentSamplerState(

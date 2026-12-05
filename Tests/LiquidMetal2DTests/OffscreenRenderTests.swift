@@ -361,17 +361,14 @@ final class OffscreenRenderTests: XCTestCase {
         OffscreenRenderPass.target = target
         defer { OffscreenRenderPass.target = nil }
 
-        var projection = ProjectionUniform(transform: Mat4.makeOrthographic(
-            left: -32, right: 32, bottom: -32, top: 32, nearZ: -100, farZ: 100))
-        let projectionBuffer = try XCTUnwrap(renderCore.device.makeBuffer(
-            bytes: &projection, length: ProjectionUniform.stride))
+        let projection = Mat4.makeOrthographic(left: -32, right: 32, bottom: -32, top: 32, nearZ: -100, farZ: 100)
 
         XCTAssertTrue(shader.beginFrame())
         let pass = try XCTUnwrap(OffscreenRenderPass(renderCore: renderCore), "the test layer gave no drawable")
         let finished = DispatchSemaphore(value: 0)
         pass.addCompletedHandler { _ in finished.signal() }
         for objects in submits {
-            shader.bind(pass: pass, projectionBuffer: projectionBuffer)
+            shader.bind(pass: pass, viewProjection: projection)
             shader.submit(objects: objects)
             shader.flush(pass: pass)
         }

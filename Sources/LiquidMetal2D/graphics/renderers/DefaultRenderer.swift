@@ -7,7 +7,6 @@
 //
 
 import CoreGraphics
-import Metal
 
 /// Wraps a value so it can cross actor isolation in a completion handler
 /// without the compiler requiring `Sendable` conformance. Safe only when
@@ -31,9 +30,9 @@ open class DefaultRenderer: Renderer {
     public var screenWidth: Float = 0
     public var screenAspect: Float = 0
 
-    private var projectionUniforms = ProjectionUniform()
-    private let projectionBufferProvider: BufferProvider
-    private var projectionBuffer: MTLBuffer!
+    /// What the active shader draws through: set by `usePerspective` and
+    /// `useOrthographic`, and kept from one pass to the next.
+    private var viewProjection = matrix_identity_float4x4
 
     private var currentPass: RenderPass?
     private var currentShader: Shader?
@@ -47,8 +46,6 @@ open class DefaultRenderer: Renderer {
 
     public init(parentView: PlatformView, maxObjects: Int) {
         renderCore = RenderCore(parentView: parentView)
-        projectionBufferProvider = BufferProvider(
-            device: renderCore.device, size: ProjectionUniform.stride)
         alphaBlend = AlphaBlendShader(renderCore: renderCore, maxObjects: maxObjects)
         shaders = [alphaBlend]
     }
@@ -110,10 +107,7 @@ open class DefaultRenderer: Renderer {
     /// bundle: a tool's part images, a file the player picked. Synchronous;
     /// nil when Metal could not make the texture. Unload it like any other.
     public func addTexture(_ image: CGImage, isMipmapped: Bool = false) -> Int? {
-        guard let texture = Texture.makeTexture(
-            from: image, isMipmapped: isMipmapped, device: renderCore.device, commandQueue: renderCore.commandQueue)
-        else { return nil }
-        return renderCore.textureManager.addTexture(texture)
+        renderCore.textureManager.addTexture(image, isMipmapped: isMipmapped)
     }
 
     public func unloadTexture(textureId: Int) {
@@ -183,8 +177,6 @@ open class DefaultRenderer: Renderer {
     }
 
     open func beginPass() -> Bool {
-        guard projectionBufferProvider.wait() else { return false }
-
         // Acquire a frame buffer on each registered shader. If any shader
         // times out, signal back everything acquired so far and bail.
         var acquired = 0
@@ -192,51 +184,54 @@ open class DefaultRenderer: Renderer {
             if shader.beginFrame() {
                 acquired += 1
             } else {
-                projectionBufferProvider.signal()
                 for i in 0..<acquired { shaders[i].signalFrameComplete() }
                 return false
             }
         }
 
         guard let pass = makeRenderPass() else {
-            projectionBufferProvider.signal()
             for shader in shaders { shader.signalFrameComplete() }
             return false
         }
 
-        let projProvider = projectionBufferProvider
         // Shader is @MainActor-isolated, so Array<Shader> isn't Sendable. The
         // only methods we call on each captured reference are nonisolated
         // (`signalFrameComplete` -> BufferProvider.signal()), which is safe.
         let capturedShaders = UncheckedSendable(shaders)
         pass.addCompletedHandler { _ in
-            projProvider.signal()
             for shader in capturedShaders.value {
                 shader.signalFrameComplete()
             }
         }
 
-        projectionBuffer = projectionBufferProvider.nextBuffer()
         currentPass = pass
         currentShader = nil
         return true
     }
 
     open func usePerspective() {
-        projectionUniforms.transform = renderCore.perspective.make() * renderCore.camera2D.make()
-        projectionUniforms.store(into: projectionBuffer.contents(), index: 0)
+        viewProjection = renderCore.perspective.make() * renderCore.camera2D.make()
+        rebindCurrentShader()
     }
 
     open func useOrthographic() {
-        projectionUniforms.transform = renderCore.orthographic.make()
-        projectionUniforms.store(into: projectionBuffer.contents(), index: 0)
+        viewProjection = renderCore.orthographic.make()
+        rebindCurrentShader()
+    }
+
+    /// The projection changed under the active shader: what it has submitted
+    /// keeps the old one, what follows gets the new.
+    private func rebindCurrentShader() {
+        guard let pass = currentPass, let shader = currentShader else { return }
+        shader.flush(pass: pass)
+        shader.bind(pass: pass, viewProjection: viewProjection)
     }
 
     open func useShader(_ shader: Shader) {
         guard let pass = currentPass else { return }
         guard shader !== currentShader else { return }
         currentShader?.flush(pass: pass)
-        shader.bind(pass: pass, projectionBuffer: projectionBuffer)
+        shader.bind(pass: pass, viewProjection: viewProjection)
         currentShader = shader
     }
 
@@ -259,7 +254,7 @@ open class DefaultRenderer: Renderer {
         lightMap.composite(on: pass)
         // The composite changed the encoder's state: bind the active shader
         // again so later submits and manual draws still reach the GPU.
-        currentShader?.bind(pass: pass, projectionBuffer: projectionBuffer)
+        currentShader?.bind(pass: pass, viewProjection: viewProjection)
     }
 
     open func endPass() {

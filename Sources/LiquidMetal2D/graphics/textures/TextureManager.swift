@@ -5,6 +5,7 @@
 //  Created by Matt Casanova on 3/20/26.
 //
 
+import CoreGraphics
 import Metal
 
 @MainActor
@@ -86,6 +87,15 @@ class TextureManager {
         textures.append(texture)
         texturesMap[texture.id] = texture
         return texture.id
+    }
+
+    /// Decodes `image` premultiplied, like a PNG from the bundle, and
+    /// registers it. Synchronous; nil when Metal could not make the texture.
+    func addTexture(_ image: CGImage, isMipmapped: Bool) -> Int? {
+        guard let texture = Texture.makeTexture(
+            from: image, isMipmapped: isMipmapped, device: device, commandQueue: commandQueue)
+        else { return nil }
+        return addTexture(texture)
     }
 
     func getTexture(id: Int) -> MTLTexture {
