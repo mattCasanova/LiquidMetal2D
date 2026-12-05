@@ -1,314 +1,440 @@
 {
-  "name": "ninja",
-  "parts": {
-    "head": {
-      "images": {
-        "default": {
-          "textureName": "head"
+  "name" : "ninja",
+  "parts" : {
+    "head" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "head"
         },
-        "down": {
-          "textureName": "head__down"
+        "down" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "head__down"
         },
-        "v1": {
-          "textureName": "head_v1"
+        "v1" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "head_v1"
         },
-        "v2": {
-          "textureName": "head_v2"
+        "v2" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "head_v2"
         },
-        "v3": {
-          "textureName": "head_v3"
+        "v3" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "head_v3"
         },
-        "v4": {
-          "textureName": "head_v4"
+        "v4" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "head_v4"
         },
-        "v5": {
-          "textureName": "head_v5"
+        "v5" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "head_v5"
         }
       },
-      "offset": [
+      "offset" : [
         0.8155,
         0.5476
       ],
-      "rotation": -1.23678,
-      "size": [
+      "rotation" : -1.23678,
+      "size" : [
         2.1,
         2.3
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "hipJoint": {
-      "images": {
-        "default": {
-          "textureName": "pelvis"
+    "hipJoint" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "pelvis"
         }
       },
-      "offset": [
-        0.0,
+      "offset" : [
+        0,
         0.175
       ],
-      "rotation": 0.0,
-      "size": [
+      "rotation" : 0,
+      "size" : [
         1.2,
         1.65
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "lowerArmFar": {
-      "images": {
-        "default": {
-          "textureName": "forearm_L"
+    "lowerArmFar" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "forearm_L"
         },
-        "grip": {
-          "textureName": "forearm_L__grip"
+        "grip" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "forearm_L__grip"
         }
       },
-      "offset": [
+      "offset" : [
         0.65,
-        -0.0
+        -0
       ],
-      "rotation": 1.5708,
-      "size": [
-        1.0,
+      "rotation" : 1.5708,
+      "size" : [
+        1,
         2.3
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "lowerArmNear": {
-      "images": {
-        "default": {
-          "textureName": "forearm_R"
+    "lowerArmNear" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "forearm_R"
         }
       },
-      "offset": [
+      "offset" : [
         0.65,
-        -0.0
+        -0
       ],
-      "rotation": 1.5708,
-      "size": [
-        1.0,
+      "rotation" : 1.5708,
+      "size" : [
+        1,
         2.3
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "scarf": {
-      "images": {
-        "default": {
-          "textureName": "scarf"
+    "scarf" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "scarf"
         }
       },
-      "offset": [
+      "offset" : [
         2.25,
         0.9
       ],
-      "rotation": -1.5708,
-      "size": [
-        2.0,
+      "rotation" : -1.5708,
+      "size" : [
+        2,
         1.1
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "shinFar": {
-      "images": {
-        "default": {
-          "textureName": "shin_L"
+    "shinFar" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "shin_L"
         }
       },
-      "offset": [
+      "offset" : [
         1.05,
         0.25
       ],
-      "rotation": 1.5708,
-      "size": [
+      "rotation" : 1.5708,
+      "size" : [
         1.5,
         3.1
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "shinNear": {
-      "images": {
-        "default": {
-          "textureName": "shin_R"
+    "shinNear" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "shin_R"
         }
       },
-      "offset": [
+      "offset" : [
         1.05,
         0.25
       ],
-      "rotation": 1.5708,
-      "size": [
+      "rotation" : 1.5708,
+      "size" : [
         1.5,
         3.1
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "spine": {
-      "images": {
-        "default": {
-          "textureName": "upper_torso"
+    "spine" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "upper_torso"
         },
-        "turn": {
-          "textureName": "upper_torso__turn"
+        "turn" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "upper_torso__turn"
         }
       },
-      "offset": [
+      "offset" : [
         1.9,
         -0.05
       ],
-      "rotation": -1.5708,
-      "size": [
+      "rotation" : -1.5708,
+      "size" : [
         1.7,
-        3.0
+        3
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "sword": {
-      "images": {
-        "default": {
-          "textureName": "katana"
+    "sword" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "katana"
         }
       },
-      "offset": [
+      "offset" : [
         1.45,
         2.375
       ],
-      "rotation": 3.14159,
-      "size": [
-        1.0,
+      "rotation" : 3.14159,
+      "size" : [
+        1,
         7.35
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "thighFar": {
-      "images": {
-        "default": {
-          "textureName": "thigh_L"
+    "thighFar" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "thigh_L"
         }
       },
-      "offset": [
-        1.0,
-        -0.0
+      "offset" : [
+        1,
+        -0
       ],
-      "rotation": 1.5708,
-      "size": [
-        1.0,
-        3.0
+      "rotation" : 1.5708,
+      "size" : [
+        1,
+        3
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "thighNear": {
-      "images": {
-        "default": {
-          "textureName": "thigh_R"
+    "thighNear" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "thigh_R"
         }
       },
-      "offset": [
-        1.0,
-        -0.0
+      "offset" : [
+        1,
+        -0
       ],
-      "rotation": 1.5708,
-      "size": [
-        1.0,
-        3.0
+      "rotation" : 1.5708,
+      "size" : [
+        1,
+        3
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "upperArmFar": {
-      "images": {
-        "default": {
-          "textureName": "upper_arm_L"
+    "upperArmFar" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "upper_arm_L"
         }
       },
-      "offset": [
+      "offset" : [
         0.75,
-        -0.0
+        -0
       ],
-      "rotation": 1.5708,
-      "size": [
-        1.0,
+      "rotation" : 1.5708,
+      "size" : [
+        1,
         2.5
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     },
-    "upperArmNear": {
-      "images": {
-        "default": {
-          "textureName": "upper_arm_R"
+    "upperArmNear" : {
+      "images" : {
+        "default" : {
+          "region" : [
+            1,
+            1,
+            0,
+            0
+          ],
+          "textureName" : "upper_arm_R"
         }
       },
-      "offset": [
+      "offset" : [
         0.75,
-        -0.0
+        -0
       ],
-      "rotation": 1.5708,
-      "size": [
-        1.0,
+      "rotation" : 1.5708,
+      "size" : [
+        1,
         2.5
       ],
-      "tint": [
-        1.0,
-        1.0,
-        1.0,
-        1.0
+      "tint" : [
+        1,
+        1,
+        1,
+        1
       ]
     }
   }

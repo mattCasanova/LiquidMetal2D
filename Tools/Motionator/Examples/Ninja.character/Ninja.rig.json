@@ -1,249 +1,249 @@
 {
-  "bones": [
+  "bones" : [
     {
-      "length": 0,
-      "name": "hips",
-      "rest": {
-        "position": [
+      "length" : 0,
+      "name" : "hips",
+      "rest" : {
+        "position" : [
           0,
           0
         ],
-        "rotation": 0
+        "rotation" : 0
       }
     },
     {
-      "length": 3,
-      "name": "spine",
-      "parent": 0,
-      "rest": {
-        "position": [
+      "length" : 3,
+      "name" : "spine",
+      "parent" : 0,
+      "rest" : {
+        "position" : [
           0,
           0
         ],
-        "rotation": 1.3393123
+        "rotation" : 1.3393123
       }
     },
     {
-      "length": 1.4,
-      "name": "head",
-      "parent": 1,
-      "rest": {
-        "position": [
+      "length" : 1.4,
+      "name" : "head",
+      "parent" : 1,
+      "rest" : {
+        "position" : [
           3,
           0
         ],
-        "rotation": -0.10252833
+        "rotation" : -0.10252833
       }
     },
     {
-      "length": 1.6,
-      "name": "upperArmFar",
-      "parent": 1,
-      "rest": {
-        "position": [
+      "length" : 1.6,
+      "name" : "upperArmFar",
+      "parent" : 1,
+      "rest" : {
+        "position" : [
           2.7,
           0
         ],
-        "rotation": -2.1835585
+        "rotation" : -2.1835585
       }
     },
     {
-      "length": 1.5,
-      "name": "lowerArmFar",
-      "parent": 3,
-      "rest": {
-        "position": [
+      "length" : 1.5,
+      "name" : "lowerArmFar",
+      "parent" : 3,
+      "rest" : {
+        "position" : [
           1.6,
           0
         ],
-        "rotation": 1.4243791
+        "rotation" : 1.4243791
       }
     },
     {
-      "length": 2,
-      "name": "thighFar",
-      "parent": 0,
-      "rest": {
-        "position": [
+      "length" : 2,
+      "name" : "thighFar",
+      "parent" : 0,
+      "rest" : {
+        "position" : [
           0,
           0
         ],
-        "rotation": -1.5129977
+        "rotation" : -1.5129977
       }
     },
     {
-      "length": 2,
-      "name": "shinFar",
-      "parent": 5,
-      "rest": {
-        "position": [
+      "length" : 2,
+      "name" : "shinFar",
+      "parent" : 5,
+      "rest" : {
+        "position" : [
           2,
           0
         ],
-        "rotation": -1.0891056
+        "rotation" : -1.0891056
       }
     },
     {
-      "length": 2,
-      "name": "thighNear",
-      "parent": 0,
-      "rest": {
-        "position": [
+      "length" : 2,
+      "name" : "thighNear",
+      "parent" : 0,
+      "rest" : {
+        "position" : [
           0,
           0
         ],
-        "rotation": -0.15074043
+        "rotation" : -0.15074043
       }
     },
     {
-      "length": 2,
-      "name": "shinNear",
-      "parent": 7,
-      "rest": {
-        "position": [
+      "length" : 2,
+      "name" : "shinNear",
+      "parent" : 7,
+      "rest" : {
+        "position" : [
           2,
           0
         ],
-        "rotation": -1.7555482
+        "rotation" : -1.7555482
       }
     },
     {
-      "length": 1.6,
-      "name": "upperArmNear",
-      "parent": 1,
-      "rest": {
-        "position": [
+      "length" : 1.6,
+      "name" : "upperArmNear",
+      "parent" : 1,
+      "rest" : {
+        "position" : [
           2.7,
           0
         ],
-        "rotation": -4.4623294
+        "rotation" : -4.4623294
       }
     },
     {
-      "length": 1.5,
-      "name": "lowerArmNear",
-      "parent": 9,
-      "rest": {
-        "position": [
+      "length" : 1.5,
+      "name" : "lowerArmNear",
+      "parent" : 9,
+      "rest" : {
+        "position" : [
           1.6,
           0
         ],
-        "rotation": -4.6729865
+        "rotation" : -4.6729865
       }
     }
   ],
-  "slots": [
+  "slots" : [
     {
-      "bone": 3,
-      "drawOrder": 0,
-      "name": "upperArmFar",
-      "variants": [
+      "bone" : 3,
+      "drawOrder" : 0,
+      "name" : "upperArmFar",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 4,
-      "drawOrder": 1,
-      "name": "lowerArmFar",
-      "variants": [
+      "bone" : 4,
+      "drawOrder" : 1,
+      "name" : "lowerArmFar",
+      "variants" : [
         "default",
         "grip"
       ]
     },
     {
-      "bone": 3,
-      "drawOrder": 2,
-      "name": "shoulderFar",
-      "variants": [
+      "bone" : 3,
+      "drawOrder" : 2,
+      "name" : "shoulderFar",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 4,
-      "drawOrder": 3,
-      "name": "elbowFar",
-      "variants": [
+      "bone" : 4,
+      "drawOrder" : 3,
+      "name" : "elbowFar",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 4,
-      "drawOrder": 4,
-      "name": "handFar",
-      "variants": [
+      "bone" : 4,
+      "drawOrder" : 4,
+      "name" : "handFar",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 5,
-      "drawOrder": 5,
-      "name": "thighFar",
-      "variants": [
+      "bone" : 5,
+      "drawOrder" : 5,
+      "name" : "thighFar",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 6,
-      "drawOrder": 6,
-      "name": "shinFar",
-      "variants": [
+      "bone" : 6,
+      "drawOrder" : 6,
+      "name" : "shinFar",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 5,
-      "drawOrder": 7,
-      "name": "hipFar",
-      "variants": [
+      "bone" : 5,
+      "drawOrder" : 7,
+      "name" : "hipFar",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 6,
-      "drawOrder": 8,
-      "name": "kneeFar",
-      "variants": [
+      "bone" : 6,
+      "drawOrder" : 8,
+      "name" : "kneeFar",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 6,
-      "drawOrder": 9,
-      "name": "footFar",
-      "variants": [
+      "bone" : 6,
+      "drawOrder" : 9,
+      "name" : "footFar",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 1,
-      "drawOrder": 10,
-      "name": "spine",
-      "variants": [
+      "bone" : 1,
+      "drawOrder" : 10,
+      "name" : "spine",
+      "variants" : [
         "default",
         "turn"
       ]
     },
     {
-      "bone": 0,
-      "drawOrder": 11,
-      "name": "hipJoint",
-      "variants": [
+      "bone" : 0,
+      "drawOrder" : 11,
+      "name" : "hipJoint",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 1,
-      "drawOrder": 12,
-      "name": "scarf",
-      "variants": [
+      "bone" : 1,
+      "drawOrder" : 12,
+      "name" : "scarf",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 2,
-      "drawOrder": 13,
-      "name": "head",
-      "variants": [
+      "bone" : 2,
+      "drawOrder" : 13,
+      "name" : "head",
+      "variants" : [
         "default",
         "v1",
         "v2",
@@ -254,93 +254,93 @@
       ]
     },
     {
-      "bone": 7,
-      "drawOrder": 14,
-      "name": "thighNear",
-      "variants": [
+      "bone" : 7,
+      "drawOrder" : 14,
+      "name" : "thighNear",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 8,
-      "drawOrder": 15,
-      "name": "shinNear",
-      "variants": [
+      "bone" : 8,
+      "drawOrder" : 15,
+      "name" : "shinNear",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 7,
-      "drawOrder": 16,
-      "name": "hipNear",
-      "variants": [
+      "bone" : 7,
+      "drawOrder" : 16,
+      "name" : "hipNear",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 8,
-      "drawOrder": 17,
-      "name": "kneeNear",
-      "variants": [
+      "bone" : 8,
+      "drawOrder" : 17,
+      "name" : "kneeNear",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 8,
-      "drawOrder": 18,
-      "name": "footNear",
-      "variants": [
+      "bone" : 8,
+      "drawOrder" : 18,
+      "name" : "footNear",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 9,
-      "drawOrder": 19,
-      "name": "upperArmNear",
-      "variants": [
+      "bone" : 9,
+      "drawOrder" : 19,
+      "name" : "upperArmNear",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 10,
-      "drawOrder": 20,
-      "name": "sword",
-      "variants": [
+      "bone" : 10,
+      "drawOrder" : 20,
+      "name" : "sword",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 10,
-      "drawOrder": 21,
-      "name": "lowerArmNear",
-      "variants": [
+      "bone" : 10,
+      "drawOrder" : 21,
+      "name" : "lowerArmNear",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 9,
-      "drawOrder": 22,
-      "name": "shoulderNear",
-      "variants": [
+      "bone" : 9,
+      "drawOrder" : 22,
+      "name" : "shoulderNear",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 10,
-      "drawOrder": 23,
-      "name": "elbowNear",
-      "variants": [
+      "bone" : 10,
+      "drawOrder" : 23,
+      "name" : "elbowNear",
+      "variants" : [
         "default"
       ]
     },
     {
-      "bone": 10,
-      "drawOrder": 24,
-      "name": "handNear",
-      "variants": [
+      "bone" : 10,
+      "drawOrder" : 24,
+      "name" : "handNear",
+      "variants" : [
         "default"
       ]
     }
   ],
-  "version": 2
+  "version" : 2
 }
