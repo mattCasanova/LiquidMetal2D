@@ -58,9 +58,10 @@ All source files live in `Demo/LiquidMetal2D-Demo/` (paths below are relative to
 ## Build
 
 ```bash
-# from the engine root; iOS simulator
+# from the engine root; iOS simulator (the newest Pro Max this Mac has)
+SIM=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+ Pro Max' | sort -V | tail -1)
 xcodebuild -project Demo/LiquidMetal2D-Demo.xcodeproj -scheme LiquidMetal2D-Demo \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' -skipPackagePluginValidation build
+  -destination "platform=iOS Simulator,name=$SIM" -skipPackagePluginValidation build
 # Mac
 xcodebuild -project Demo/LiquidMetal2D-Demo.xcodeproj -scheme LiquidMetal2D-Demo \
   -destination 'platform=macOS' -skipPackagePluginValidation build

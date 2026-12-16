@@ -324,7 +324,7 @@ Edits:
 
 ### Step 7 — Package resource + build
 - Add `.copy("Resources/ParticleShader.metalSource")` to `Package.swift`.
-- `xcodebuild build` and `xcodebuild test` (iPhone 17 Pro sim).
+- `xcodebuild build` and `xcodebuild test` (newest iPhone Pro Max sim; `CLAUDE.md` has the lookup).
 
 ### Step 8 — Demo scene
 - `ParticleDemo.swift` as described.
@@ -344,7 +344,8 @@ Edits:
 
 1. **Engine builds + tests pass:**
    ```
-   xcodebuild -scheme LiquidMetal2D -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -skipPackagePluginValidation test
+   SIM=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+ Pro Max' | sort -V | tail -1)
+   xcodebuild -scheme LiquidMetal2D -destination "platform=iOS Simulator,name=$SIM" -skipPackagePluginValidation test
    ```
    Expect all 290+ tests to still pass. No existing tests touch particles, so this is a regression guard.
 

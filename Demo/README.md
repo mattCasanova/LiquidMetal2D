@@ -12,8 +12,9 @@ package reference, so an engine change shows up here on the next build. No tag o
 Or from the engine root:
 
 ```bash
+SIM=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+ Pro Max' | sort -V | tail -1)   # the newest Pro Max
 xcodebuild -project Demo/LiquidMetal2D-Demo.xcodeproj -scheme LiquidMetal2D-Demo \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' -skipPackagePluginValidation build
+  -destination "platform=iOS Simulator,name=$SIM" -skipPackagePluginValidation build
 ```
 
 Each scene shows one engine feature; `CLAUDE.md` lists them.

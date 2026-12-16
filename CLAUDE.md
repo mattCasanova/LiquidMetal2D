@@ -87,19 +87,23 @@ swift build
 swift test
 swift test -c release -Xswiftc -enable-testing --filter AllocationTests   # zero-allocation claims
 
+# iOS simulator: the newest iPhone Pro Max this Mac has. No model is named, so a new Xcode
+# needs no edit here. The Pro Max, because other projects run on the plain Pro.
+SIM=$(xcrun simctl list devices available | grep -oE 'iPhone [0-9]+ Pro Max' | sort -V | tail -1)
+
 # iOS simulator: build
-xcodebuild -scheme LiquidMetal2D -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -skipPackagePluginValidation build
+xcodebuild -scheme LiquidMetal2D -destination "platform=iOS Simulator,name=$SIM" -skipPackagePluginValidation build
 
 # iOS simulator: test
-xcodebuild -scheme LiquidMetal2D -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -skipPackagePluginValidation test
+xcodebuild -scheme LiquidMetal2D -destination "platform=iOS Simulator,name=$SIM" -skipPackagePluginValidation test
 
 # iOS simulator: zero-allocation claims (skipped in Debug; only meaningful optimized)
-xcodebuild -scheme LiquidMetal2D -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -skipPackagePluginValidation \
+xcodebuild -scheme LiquidMetal2D -destination "platform=iOS Simulator,name=$SIM" -skipPackagePluginValidation \
   -configuration Release ENABLE_TESTABILITY=YES test -only-testing:LiquidMetal2DTests/AllocationTests
 
 # Demo app (builds against the local engine; a gate for any engine change)
 xcodebuild -project Demo/LiquidMetal2D-Demo.xcodeproj -scheme LiquidMetal2D-Demo \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' -skipPackagePluginValidation build
+  -destination "platform=iOS Simulator,name=$SIM" -skipPackagePluginValidation build
 xcodebuild -project Demo/LiquidMetal2D-Demo.xcodeproj -scheme LiquidMetal2D-Demo \
   -destination 'platform=macOS' -skipPackagePluginValidation build
 ```
